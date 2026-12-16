@@ -11,6 +11,7 @@ type Conversation = {
   lastBody: string | null;
   lastAt: string;
   lastInboundAt: string | null;
+  unread: number;
 };
 type Message = {
   id: string;
@@ -22,6 +23,7 @@ type Message = {
 };
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
+const POLL_MS = 3000;
 
 function ago(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -74,15 +76,45 @@ export default function WhatsappInboxClient({
 
   useEffect(() => {
     void loadConversations();
-    const t = setInterval(() => void loadConversations(), 15000);
+    const t = setInterval(() => void loadConversations(), POLL_MS);
     return () => clearInterval(t);
   }, [loadConversations]);
 
   useEffect(() => {
     void loadThread();
-    const t = setInterval(() => void loadThread(), 10000);
+    const t = setInterval(() => void loadThread(), POLL_MS);
     return () => clearInterval(t);
   }, [loadThread]);
+
+  // Refresh immediately when the sidebar badge detects a new message.
+  useEffect(() => {
+    const onNew = () => {
+      void loadConversations();
+      void loadThread();
+    };
+    window.addEventListener("whatsapp:new-message", onNew);
+    return () => window.removeEventListener("whatsapp:new-message", onNew);
+  }, [loadConversations, loadThread]);
+
+  const markRead = useCallback(
+    async (who: string) => {
+      if (!accountId || !who) return;
+      await fetch("/api/whatsapp/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId, contact: who }),
+      }).catch(() => null);
+      setConversations((list) => list.map((c) => (c.contactWaId === who ? { ...c, unread: 0 } : c)));
+      window.dispatchEvent(new Event("whatsapp:read"));
+    },
+    [accountId],
+  );
+
+  // Mark the open conversation as read whenever new messages arrive while it is on screen.
+  const openUnread = conversations.find((c) => c.contactWaId === contact)?.unread ?? 0;
+  useEffect(() => {
+    if (contact && openUnread > 0 && document.visibilityState === "visible") void markRead(contact);
+  }, [contact, openUnread, markRead]);
 
   const account = accounts.find((a) => a.id === accountId);
   const active = conversations.find((c) => c.contactWaId === contact);
@@ -162,10 +194,17 @@ export default function WhatsappInboxClient({
             >
               <DemoAvatar name={c.contactName ?? c.contactWaId} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{c.contactName ?? "+" + c.contactWaId}</p>
+                <p className={"truncate text-sm " + (c.unread > 0 ? "font-bold text-slate-900" : "font-semibold")}>{c.contactName ?? "+" + c.contactWaId}</p>
                 <p className="truncate text-xs text-slate-500">{c.lastBody}</p>
               </div>
-              <span className="text-xs text-slate-400">{ago(c.lastAt)}</span>
+              <span className="flex flex-col items-end gap-1">
+                <span className="text-xs text-slate-400">{ago(c.lastAt)}</span>
+                {c.unread > 0 && (
+                  <span className="min-w-[20px] rounded-full bg-green-500 px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white">
+                    {c.unread}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </aside>
