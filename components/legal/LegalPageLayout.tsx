@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 export const legalLinks = [
@@ -23,7 +24,7 @@ export default function LegalPageLayout({
       <div className="mx-auto max-w-3xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Link href="/login" className="flex items-center gap-3 text-sm font-semibold text-slate-900">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">AI</span>
+            <Image src="/ashik-international-logo.webp" alt="Ashik International logo" width={48} height={48} className="h-12 w-12 rounded-xl bg-white object-contain" priority />
             <span>Ashik International <span className="block text-xs font-normal text-slate-500">Social Media Hub</span></span>
           </Link>
           <Link href="/login" className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
