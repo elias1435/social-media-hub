@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import WhatsAppUnreadBadge from "@/components/whatsapp/WhatsAppUnreadBadge";
 import {
   LayoutDashboard,
   PanelsTopLeft,
@@ -45,7 +46,7 @@ const bottomItems = [
   { label: "Settings", icon: Settings, href: "/settings" },
 ];
 
-export const permissionByRoute:Record<string,string> = {"/":"dashboard.view","/facebook":"facebook.pages.view","/instagram":"social_accounts.view","/youtube":"social_accounts.view","/whatsapp":"social_accounts.view","/ads-manager":"ads.view","/post-video":"facebook.posts.create","/content-planner":"facebook.posts.view","/facebook/comments":"facebook.comments.view","/facebook/messages":"facebook.messages.view","/analytics":"analytics.view","/team":"users.manage","/roles-permissions":"roles.manage","/activity-logs":"activity_logs.view","/connected-accounts":"social_accounts.view","/settings":"settings.view"};
+export const permissionByRoute:Record<string,string> = {"/":"dashboard.view","/facebook":"facebook.pages.view","/instagram":"social_accounts.view","/youtube":"social_accounts.view","/whatsapp":"whatsapp.messages.view","/ads-manager":"ads.view","/post-video":"facebook.posts.create","/content-planner":"facebook.posts.view","/facebook/comments":"facebook.comments.view","/facebook/messages":"facebook.messages.view","/analytics":"analytics.view","/team":"users.manage","/roles-permissions":"roles.manage","/activity-logs":"activity_logs.view","/connected-accounts":"social_accounts.view","/settings":"settings.view"};
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -92,6 +93,7 @@ export default function Sidebar({permissions,systemAdmin}:{permissions:string[];
               >
                 <Icon size={18} />
                 <span className="flex-1">{item.label}</span>
+{item.href==="/whatsapp"&&<WhatsAppUnreadBadge/>}
               </Link>
             );
           })}
