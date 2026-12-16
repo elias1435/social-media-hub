@@ -153,6 +153,8 @@ model SocialAccount {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  whatsappMessages WhatsAppMessage[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -296,4 +298,33 @@ model AdActionRequest {
   executedAt DateTime?
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@index([organizationId, createdAt])
+}
+
+enum WhatsAppDirection {
+  INBOUND
+  OUTBOUND
+  ECHO
+}
+
+model WhatsAppMessage {
+  id              String            @id @default(cuid())
+  organizationId  String
+  socialAccountId String
+  waMessageId     String            @unique
+  contactWaId     String
+  contactName     String?
+  direction       WhatsAppDirection
+  type            String
+  body            String?           @db.Text
+  status          String?
+  sentByUserId    String?
+  timestamp       DateTime
+
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, socialAccountId, contactWaId, timestamp], map: "WhatsAppMessage_thread_idx")
+  @@index([socialAccountId, timestamp])
 }

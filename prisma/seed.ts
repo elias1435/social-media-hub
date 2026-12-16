@@ -21,6 +21,11 @@ const permissions = [
   ["facebook.messages.view", "View Facebook Messages"],
   ["facebook.messages.reply", "Reply to Facebook Messages"],
 
+  ["whatsapp.messages.view", "View WhatsApp Messages"],
+  ["whatsapp.messages.reply", "Reply to WhatsApp Messages"],
+  ["whatsapp.templates.manage", "Manage WhatsApp Templates"],
+  ["whatsapp.numbers.manage", "Connect WhatsApp Numbers"],
+
   ["ads.view", "View Ads"],
   ["ads.manage", "Manage Ads"],
 
@@ -66,7 +71,9 @@ const roleDefinitions = [
       "facebook.comments.view",
       "facebook.comments.reply",
       "facebook.messages.view",
+      "whatsapp.messages.view",
       "facebook.messages.reply",
+      "whatsapp.messages.reply",
       "ads.view",
       "analytics.view",
       "social_accounts.view",
@@ -84,7 +91,9 @@ const roleDefinitions = [
       "facebook.comments.view",
       "facebook.comments.reply",
       "facebook.messages.view",
+      "whatsapp.messages.view",
       "facebook.messages.reply",
+      "whatsapp.messages.reply",
     ],
   },
 
@@ -113,6 +122,7 @@ const roleDefinitions = [
       "facebook.posts.view",
       "facebook.comments.view",
       "facebook.messages.view",
+      "whatsapp.messages.view",
       "ads.view",
       "analytics.view",
       "social_accounts.view",
