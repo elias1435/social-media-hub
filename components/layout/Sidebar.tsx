@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import WhatsAppUnreadBadge from "@/components/whatsapp/WhatsAppUnreadBadge";
@@ -68,7 +69,7 @@ export default function Sidebar({permissions,systemAdmin}:{permissions:string[];
       <div className="border-b border-white/10 px-5 py-5">
         <button type="button" onClick={()=>setMobileOpen(false)} aria-label="Close navigation" className="float-right lg:hidden"><X size={20}/></button>
         <Link href="/" className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-lg font-black text-blue-600">AI</div>
+          <Image src="/ashik-international-logo.webp" alt="Ashik International logo" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl bg-white object-contain" priority />
           <div>
             <h1 className="text-[15px] font-semibold leading-tight">Ashik International</h1>
             <p className="mt-0.5 text-xs text-slate-300">Social Media Hub</p>
