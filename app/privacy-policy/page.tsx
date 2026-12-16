@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPageLayout title="Privacy Policy" subtitle="Ashik International Social Hub · Last updated November 15, 2026">
+    <LegalPageLayout title="Privacy Policy" subtitle="Ashik International Social Hub · Last updated December 16, 2026">
       <section>
         <h2>1. About this policy</h2>
         <p>Ashik International Social Hub at <a href="https://social.ashikinternational.com/">social.ashikinternational.com</a> is a social media management application operated by Ashik International. This policy explains how information is handled when you use the service or connect a social media account.</p>
@@ -22,7 +22,8 @@ export default function PrivacyPolicyPage() {
           <li><strong>Team collaboration:</strong> internal Messenger conversation labels, lead stages, assignment information and staff-written notes are stored to support workspace collaboration. Message bodies retrieved from Meta are not copied into the application database.</li>
           <li><strong>Activity records:</strong> account connections, publishing and moderation actions, message-reply actions and associated timestamps or external identifiers.</li>
           <li><strong>Social content:</strong> posts, comments and Messenger conversations retrieved from connected providers for display and management. The current Messenger interface fetches conversation content from Meta rather than keeping copies of messages in our application database.</li>
-          <li><strong>Drafts:</strong> certain text drafts are saved locally in your browser on the device where they were created.</li>
+          <li><strong>WhatsApp Business messages:</strong> for WhatsApp Business numbers connected through the WhatsApp Cloud API, the Social Hub stores the text of incoming and outgoing messages, the customer's WhatsApp number and profile name, message type, delivery status and timestamps in its database, so authorized staff can use the shared inbox, see unread messages and reply. When a number stays in use in the WhatsApp Business app on the phone, messages staff send from the phone and up to 180 days of earlier chat history shared during setup are also stored. Message templates are created and held by Meta.</li>
+<li><strong>Drafts:</strong> certain text drafts are saved locally in your browser on the device where they were created.</li>
         </ul>
       </section>
       <section>
@@ -36,11 +37,12 @@ export default function PrivacyPolicyPage() {
       </section>
       <section>
         <h2>5. Information sharing</h2>
-        <p>We exchange information with the relevant social platform APIs to perform actions you authorize. We also rely on service providers supporting hosting, databases and application operation. We do not sell workspace or connected social account information to advertisers. Information may be disclosed where required by applicable law or to protect against misuse.</p>
+        <p>We exchange information with the relevant social platform APIs, including Meta's WhatsApp Cloud API, to perform actions you authorize. We also rely on service providers supporting hosting, databases and application operation. We do not sell workspace or connected social account information to advertisers. Information may be disclosed where required by applicable law or to protect against misuse.</p>
       </section>
       <section>
         <h2>6. Security and retention</h2>
         <p>We use authentication, workspace role permissions and encrypted storage for saved Meta credentials. No internet service can guarantee absolute security. We retain workspace details, connection records and activity logs while needed for operation, security or legitimate recordkeeping, subject to applicable deletion requests and legal obligations.</p>
+<p>Stored WhatsApp message records are kept while the WhatsApp number remains connected to the workspace and are deleted together with that number's connection record, or earlier on a verified deletion request.</p>
       </section>
       <section>
         <h2>7. Cookies and local storage</h2>
