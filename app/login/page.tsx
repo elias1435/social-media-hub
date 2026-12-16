@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import LoginForm from "@/components/auth/LoginForm";
 
@@ -9,9 +10,7 @@ export default function LoginPage() {
         <section className="hidden bg-[#0f2742] p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white font-bold text-blue-600">
-                AI
-              </div>
+              <Image src="/ashik-international-logo.webp" alt="Ashik International logo" width={56} height={56} className="h-14 w-14 rounded-xl bg-white object-contain" priority />
 
               <div>
                 <h1 className="text-xl font-semibold">
