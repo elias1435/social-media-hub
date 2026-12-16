@@ -74,6 +74,7 @@ const roleDefinitions = [
       "whatsapp.messages.view",
       "facebook.messages.reply",
       "whatsapp.messages.reply",
+      "whatsapp.templates.manage",
       "ads.view",
       "analytics.view",
       "social_accounts.view",
