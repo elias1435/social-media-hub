@@ -319,6 +319,7 @@ model WhatsAppMessage {
   status          String?
   sentByUserId    String?
   timestamp       DateTime
+  readAt          DateTime?
 
   socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
 
@@ -327,4 +328,5 @@ model WhatsAppMessage {
 
   @@index([organizationId, socialAccountId, contactWaId, timestamp], map: "WhatsAppMessage_thread_idx")
   @@index([socialAccountId, timestamp])
+  @@index([organizationId, direction, readAt], map: "WhatsAppMessage_unread_idx")
 }
