@@ -4,6 +4,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import StatusBadge from "@/components/ui/StatusBadge";
 import ConnectWhatsAppButton from "@/components/whatsapp/ConnectWhatsAppButton";
+import ManualNumberForm from "@/components/whatsapp/ManualNumberForm";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
@@ -105,6 +106,7 @@ export default async function Whatsapp() {
           </div>
         )}
       </Panel>
+      {canConnect && <ManualNumberForm />}
     </AppShell>
   );
 }
