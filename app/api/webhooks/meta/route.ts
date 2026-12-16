@@ -70,6 +70,7 @@ async function saveMessage(
   direction: "INBOUND" | "OUTBOUND" | "ECHO",
   contactWaId?: string,
   contactName?: string | null,
+  markRead = false,
 ) {
   if (!m?.id || !contactWaId) return;
   await prisma.whatsAppMessage.upsert({
@@ -85,6 +86,8 @@ async function saveMessage(
       type: m.type ?? "unknown",
       body: textOf(m),
       timestamp: ts(m.timestamp),
+      // Only live inbound messages count as unread; echoes and synced history are already read.
+      readAt: direction === "INBOUND" && !markRead ? null : new Date(),
     },
   });
 }
@@ -119,7 +122,7 @@ async function handleWaChange(field: string, value: any) {
       for (const thread of h.threads ?? []) {
         for (const m of thread.messages ?? []) {
           const inbound = m.from === thread.id;
-          await saveMessage(acc, m, inbound ? "INBOUND" : "ECHO", thread.id);
+          await saveMessage(acc, m, inbound ? "INBOUND" : "ECHO", thread.id, null, true);
         }
       }
     }
