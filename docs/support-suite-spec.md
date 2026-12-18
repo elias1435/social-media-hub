@@ -1,6 +1,6 @@
 # Support Suite — Phase 0 spec
 
-Status: **draft for approval** (no feature code yet). Source brief: `docs/support-suite-prompt.md`.
+Status: **decisions recorded 2026-12-18 (§10, §11); awaiting go-ahead for Phase 1** (no feature code yet). Source brief: `docs/support-suite-prompt.md`.
 Branch: `feat/support-phase-0-spec`. Written 2026-12-18 against `main` @ `0deddbf`.
 
 This document is the plan for adding an AI customer-support suite (unified inbox, AI auto-reply,
@@ -154,6 +154,12 @@ model SupportReadState   { userId, conversationId, lastReadAt; @@id([userId, con
 ```
 
 Tags use a join table (not Json) so the list can filter by tag in SQL.
+
+Also in Phase 1 (decisions D5, D7):
+```prisma
+model AppSetting { key String @id; value Json; updatedById String?; updatedAt DateTime @updatedAt }  // system-wide UI/UX: accent, sidebarDefault, defaultLocale
+// OrganizationSetting gains: inboxVisibility String @default("ASSIGNED")   // ASSIGNED | ALL
+```
 
 ### 3.4 Phase 2 tables (AI)
 
@@ -327,7 +333,7 @@ New keys, inserted with `INSERT IGNORE` in the Phase 1 migration (all keys at on
 `components/support/usePolling.ts`: `usePolling(fn, intervalMs, {pauseWhenHidden: true})`. List polls every 12s with `?since=<lastSync>` returning only changed conversations; open thread polls every 4s with `?after=<lastMessageId>`. A single place to swap for SSE later. Unread badge in the sidebar reuses the WhatsApp badge pattern but reads `/api/support/unread`.
 
 ### 5.6 Media
-Meta media URLs expire (WhatsApp media ids ~30 days, Messenger CDN URLs hours). Phase 1 stores the media id/url in `attachments` and serves them through an auth-checked proxy `/api/support/media/[messageId]/[index]` that fetches with the page/number token on demand. Long-term retention options are an open question (Q6). Outbound: images and files in Phase 1 (WA `/media` upload; Messenger attachment upload API); voice-note recording later.
+Meta media URLs expire (WhatsApp media ids ~30 days, Messenger CDN URLs hours). Phase 1 stores the media id/url in `attachments` and serves them through an auth-checked proxy `/api/support/media/[messageId]/[index]` that fetches with the page/number token on demand. Per D6, inbound media is also copied once to `SUPPORT_MEDIA_DIR` and served from there, with Meta as fallback. Outbound: images and files in Phase 1 (WA `/media` upload; Messenger attachment upload API); voice-note recording later.
 
 ---
 
@@ -341,6 +347,7 @@ Meta media URLs expire (WhatsApp media ids ~30 days, Messenger CDN URLs hours). 
 | `/support/catalog` | 2 | `support.ai.configure` |
 | `/support/settings` (tabs) | 2 (AI behaviour, business profile), 4–6 (more tabs) | `support.ai.configure` |
 | `/settings/ai-providers` | 2 | system admin |
+| `/settings/appearance` | 1 | system admin |
 | `/support/ai-setup` | 3 | `support.ai.configure` |
 | `/support/leads` | 4 | `support.leads.manage` |
 | `/support/summaries` | 4 | `support.inbox.view` |
@@ -393,7 +400,7 @@ Targeted edits to existing files (line numbers reported in each phase's summary)
 - `app/privacy-policy/page.tsx`, `app/data-deletion/page.tsx` — mention stored conversations and AI processing (Meta review expects this).
 
 ### New env vars (documented in `docs/DEPLOYMENT.md` when introduced)
-- Phase 1: none required (`META_WEBHOOK_VERIFY_TOKEN` already used). Optional `SUPPORT_IGNORED_ECHO_APP_IDS`.
+- Phase 1: `SUPPORT_MEDIA_DIR` (absolute path to a persistent folder outside the deploy directory, D6), optional `SUPPORT_MEDIA_MAX_MB` (default 16), optional `SUPPORT_IGNORED_ECHO_APP_IDS`. `META_WEBHOOK_VERIFY_TOKEN` already exists.
 - Phase 2: optional fallbacks `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` (UI-stored keys take precedence), `AI_PROVIDER` (fallback default).
 - Phase 6: `VOICE_AGENT_SECRET`, SIP provider credentials.
 
@@ -406,7 +413,7 @@ None planned for Phases 1–5 (fetch-based adapters, hand-rolled CSV parser, SVG
 
 Each phase = one branch `feat/support-phase-N-<name>`, one additive migration, `npm run lint` + `npm run build` green, manual test checklist, stop for approval.
 
-1. **`feat/support-phase-1-inbox`** — all enums/Phase-1 tables + all `support.*` permissions, `AutomationJob.dedupeKey`; webhook ingest for WA (dual-write), Messenger, IG incl. echoes; Page webhook subscription; WA backfill + Messenger/IG import; legacy MessengerThread/Note copy; 3-panel inbox (tabs Messages / Unreplied / Comments-placeholder; Orders & Tickets tabs appear in Phase 4), channel chips, account switcher, search, notes, tags, assignment, saved replies, staff replies (text + image/file), WA template send when window closed, 24h window, polling, unread badge, `/support` skeleton, sidebar group. The per-conversation AI toggle is stored but inert until Phase 2.
+1. **`feat/support-phase-1-inbox`** — all enums/Phase-1 tables + all `support.*` permissions, `AutomationJob.dedupeKey`; webhook ingest for WA (dual-write), Messenger, IG incl. echoes; Page webhook subscription; WA backfill + Messenger/IG import; legacy MessengerThread/Note copy; 3-panel inbox (tabs Messages / Unreplied / Comments-placeholder; Orders & Tickets tabs appear in Phase 4), channel chips, account switcher, search, notes, tags, assignment, saved replies, staff replies (text + image/file), WA template send when window closed (D8), media copies to disk (D6), assigned-only visibility setting (D7), `/settings/appearance` + collapsible icon sidebar + EN/বাংলা toggle scaffold (D5, §11), 24h window, polling, unread badge, `/support` skeleton, sidebar group. The per-conversation AI toggle is stored but inert until Phase 2.
 2. **`feat/support-phase-2-ai`** — `/settings/ai-providers` first (cards, encrypted keys, test, load models, prices, routing, fallback), then `lib/ai`, catalog (+CSV), business profile, AI settings, merge-wait + `after()` + cron sweep, guardrails, human-takeover pause/resume, reply limit, global mode (Off/On/Schedule), usage logging + cost cap, admin provider tooltip.
 3. **`feat/support-phase-3-arena`** — phone-mockup sandbox, trainer chat + knowledge checklist + file extraction, learn-from-past-chats suggestions (approve/reject), empty-catalog warning, onboarding checklist, page tours.
 4. **`feat/support-phase-4-orders`** — lead fields, order flow + confirmation template, statuses/timeline, filters/CSV export, manual add, tickets (+ inbox tab), chat summaries (after 5 min quiet, via `ai_summary` job), notifications (waiting X min, new order, urgent ticket, AI paused/error).
@@ -438,13 +445,28 @@ Each phase = one branch `feat/support-phase-N-<name>`, one additive migration, `
 
 ---
 
-## 10. Open questions (decisions needed before / during Phase 1)
+## 10. Decisions (answered by Tuvia, 2026-12-18)
 
-- **Q1. WhatsApp transition** — OK with dual-write into the new tables and leaving `/whatsapp/inbox` untouched until Phase 5? (Recommended.)
-- **Q2. Messenger notes/assignment** — OK to copy `MessengerThread`/`MessengerNote` data forward into the new tables (old tables kept, read-only from the new inbox's point of view)? (Recommended.)
-- **Q3. Instagram DMs** — has `instagram_manage_messages` been requested/approved for the Meta app, and are the Instagram accounts linked to your Pages? If not, IG ships in Phase 1 but stays dark.
-- **Q4. Multiple Organizations** — today a user only ever works in their first Organization. Keep that for the Support Suite (switcher lists pages/numbers of the current org), or do you want an org switcher in the header (separate small piece of work)?
-- **Q5. Brand accent** — brief asks for an orange accent; the app is navy/blue today. Orange only inside `/support/*`, switch the whole app, or stay blue?
-- **Q6. Media retention** — on-demand proxy only (old WhatsApp images disappear after ~30 days), or also save copies on the Hostinger disk (persistent? size limit?)?
-- **Q7. Conversation visibility** — should every user with `support.inbox.view` see all conversations of the org, or should customer-care agents see only conversations assigned to them (plus unassigned)?
-- **Q8. Template sending** — the brief says it exists, but only template list/create exist. OK to add WhatsApp template *sending* in Phase 1 (composer when window is closed)?
+- **D1. WhatsApp transition:** dual-write into the new tables; `/whatsapp/inbox` untouched until Phase 5. The new inbox follows the reference layout in §11.
+- **D2. Messenger notes/assignment:** copy `MessengerThread`/`MessengerNote` data forward; old tables kept.
+- **D3. Instagram DMs:** `instagram_manage_messages` is submitted and **in review**. IG is built in Phase 1 and shown per account with an "awaiting Meta approval" status; it goes live once approved (test meanwhile with an app-role IG account).
+- **D4. Multiple Organizations:** undecided, so no change: the inbox stays scoped to the session's organization. An org switcher can be added later as separate work.
+- **D5. Brand accent:** stay blue by default, plus a new **admin UI/UX settings page** (`/settings/appearance`, system admin): accent colour (preset swatches incl. blue/orange), sidebar default (expanded / icon-only), default UI language (EN/বাংলা, once strings exist). Stored in a new `AppSetting` key/value table and applied as CSS variables in `AppShell`, so support pages use `var(--accent)` instead of hard-coded `blue-600`. Built in Phase 1.
+- **D6. Media retention:** fetch on demand **and** save a copy. Inbound media is downloaded once (in `after()`, size-capped, e.g. 16 MB) to a persistent directory outside the deploy folder (`SUPPORT_MEDIA_DIR`, must survive Hostinger redeploys) and served only through the auth-checked `/api/support/media/...` route. If the copy is missing, the route falls back to fetching from Meta. `attachments[].storedPath` records the file. Storage use shown on the settings page.
+- **D7. Conversation visibility:** admin setting, default **assigned only**. New `OrganizationSetting.inboxVisibility String @default("ASSIGNED")` (`ASSIGNED` = agents see conversations assigned to them plus unassigned ones; `ALL` = everyone with `support.inbox.view` sees all). Users with `support.ai.configure` (managers/admins) always see all. Enforced in every list/detail/messages API, not only in the UI. Editable in `/support/settings` → Team tab.
+- **D8. Template sending:** add WhatsApp template *sending* in Phase 1 (composer offers approved templates when the 24h window is closed).
+
+## 11. Inbox layout (reference screenshot from Tuvia)
+
+The reference is Presswayy's Omnichat screen. We match the structure and interactions, in our own styling (blue accent by default, AppShell header/sidebar kept):
+
+- **Top bar of the inbox page:** title "Inbox" + **page/number selector dropdown** (avatar initial + name + chevron; lists the org's Facebook Pages, their Instagram accounts and WhatsApp numbers, plus "All"). Right side: **EN / বাংলা** toggle (wired to the centralised strings file; Bangla strings filled in progressively).
+- **Dismissible status banner** under the top bar (green, check icon) for setup/knowledge events, e.g. "1 service learned — AI can now answer price questions" with an "Add more" link. Phase 1 uses it for channel status (e.g. "Messenger replies limited until Meta approves pages_messaging", "Instagram awaiting approval").
+- **Three rounded cards side by side** on a light grey background:
+  - **Left card:** icon-over-label tabs **Messages · Orders · Unreplied · Tickets · Comments**, active tab underlined in the accent colour, count badge on the icon (e.g. tickets). Below: round icon chips **All · Facebook · Instagram · WhatsApp · Website · Calls** (Website/Calls disabled until their phases). Search field "Search chats…" with a **Live** indicator (wifi icon, green while polling succeeds, grey when it fails). Conversation rows as in the brief. Empty state: chat-bubble icon, "No chats", "Chats will appear here when they start".
+  - **Centre card:** header with avatar + name + subtitle (placeholder "No chat selected / Pick a chat to start messaging"); thread and composer; empty state same pattern.
+  - **Right card:** customer panel; empty state same pattern.
+- Orders and Tickets tabs render "coming in Phase 4" placeholders in Phase 1; Comments tab lists the existing Facebook comments feed read-only until Phase 5.
+- **Sidebar:** the brief's icon-only collapsible sidebar. Phase 1 adds a collapse toggle to the existing `Sidebar` (expanded 260px ↔ icon-only ~72px with tooltips, remembered per user), defaulting from the appearance setting. Support items grouped: Inbox · Leads · Catalog · AI Setup · Calls · Insights · Settings.
+- Floating help/chat button bottom-right is **not** copied.
+- Mobile: list → thread → details as full-screen steps with a back button.
