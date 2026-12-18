@@ -333,7 +333,7 @@ New keys, inserted with `INSERT IGNORE` in the Phase 1 migration (all keys at on
 `components/support/usePolling.ts`: `usePolling(fn, intervalMs, {pauseWhenHidden: true})`. List polls every 12s with `?since=<lastSync>` returning only changed conversations; open thread polls every 4s with `?after=<lastMessageId>`. A single place to swap for SSE later. Unread badge in the sidebar reuses the WhatsApp badge pattern but reads `/api/support/unread`.
 
 ### 5.6 Media
-Meta media URLs expire (WhatsApp media ids ~30 days, Messenger CDN URLs hours). Phase 1 stores the media id/url in `attachments` and serves them through an auth-checked proxy `/api/support/media/[messageId]/[index]` that fetches with the page/number token on demand. Per D6, inbound media is also copied once to `SUPPORT_MEDIA_DIR` and served from there, with Meta as fallback. Outbound: images and files in Phase 1 (WA `/media` upload; Messenger attachment upload API); voice-note recording later.
+Meta media URLs expire (WhatsApp media ids ~30 days, Messenger CDN URLs hours). Phase 1 stores the media id/url in `attachments` and serves them through an auth-checked proxy `/api/support/media/[messageId]/[index]` that fetches with the page/number token on demand. Per D6 nothing is stored on disk; expired media shows a "no longer available" placeholder. Outbound: images and files in Phase 1 (WA `/media` upload; Messenger attachment upload API); voice-note recording later.
 
 ---
 
@@ -400,7 +400,7 @@ Targeted edits to existing files (line numbers reported in each phase's summary)
 - `app/privacy-policy/page.tsx`, `app/data-deletion/page.tsx` — mention stored conversations and AI processing (Meta review expects this).
 
 ### New env vars (documented in `docs/DEPLOYMENT.md` when introduced)
-- Phase 1: `SUPPORT_MEDIA_DIR` (absolute path to a persistent folder outside the deploy directory, D6), optional `SUPPORT_MEDIA_MAX_MB` (default 16), optional `SUPPORT_IGNORED_ECHO_APP_IDS`. `META_WEBHOOK_VERIFY_TOKEN` already exists.
+- Phase 1: optional `SUPPORT_IGNORED_ECHO_APP_IDS`. `META_WEBHOOK_VERIFY_TOKEN` already exists.
 - Phase 2: optional fallbacks `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` (UI-stored keys take precedence), `AI_PROVIDER` (fallback default).
 - Phase 6: `VOICE_AGENT_SECRET`, SIP provider credentials.
 
@@ -413,7 +413,7 @@ None planned for Phases 1–5 (fetch-based adapters, hand-rolled CSV parser, SVG
 
 Each phase = one branch `feat/support-phase-N-<name>`, one additive migration, `npm run lint` + `npm run build` green, manual test checklist, stop for approval.
 
-1. **`feat/support-phase-1-inbox`** — all enums/Phase-1 tables + all `support.*` permissions, `AutomationJob.dedupeKey`; webhook ingest for WA (dual-write), Messenger, IG incl. echoes; Page webhook subscription; WA backfill + Messenger/IG import; legacy MessengerThread/Note copy; 3-panel inbox (tabs Messages / Unreplied / Comments-placeholder; Orders & Tickets tabs appear in Phase 4), channel chips, account switcher, search, notes, tags, assignment, saved replies, staff replies (text + image/file), WA template send when window closed (D8), media copies to disk (D6), assigned-only visibility setting (D7), `/settings/appearance` + collapsible icon sidebar + EN/বাংলা toggle scaffold (D5, §11), 24h window, polling, unread badge, `/support` skeleton, sidebar group. The per-conversation AI toggle is stored but inert until Phase 2.
+1. **`feat/support-phase-1-inbox`** — all enums/Phase-1 tables + all `support.*` permissions, `AutomationJob.dedupeKey`; webhook ingest for WA (dual-write), Messenger, IG incl. echoes; Page webhook subscription; WA backfill + Messenger/IG import; legacy MessengerThread/Note copy; 3-panel inbox (tabs Messages / Unreplied / Comments-placeholder; Orders & Tickets tabs appear in Phase 4), channel chips, account switcher, search, notes, tags, assignment, saved replies, staff replies (text + image/file), WA template send when window closed (D8), on-demand media proxy (D6), assigned-only visibility setting (D7), `/settings/appearance` + collapsible icon sidebar + EN/বাংলা toggle scaffold (D5, §11), 24h window, polling, unread badge, `/support` skeleton, sidebar group. The per-conversation AI toggle is stored but inert until Phase 2.
 2. **`feat/support-phase-2-ai`** — `/settings/ai-providers` first (cards, encrypted keys, test, load models, prices, routing, fallback), then `lib/ai`, catalog (+CSV), business profile, AI settings, merge-wait + `after()` + cron sweep, guardrails, human-takeover pause/resume, reply limit, global mode (Off/On/Schedule), usage logging + cost cap, admin provider tooltip.
 3. **`feat/support-phase-3-arena`** — phone-mockup sandbox, trainer chat + knowledge checklist + file extraction, learn-from-past-chats suggestions (approve/reject), empty-catalog warning, onboarding checklist, page tours.
 4. **`feat/support-phase-4-orders`** — lead fields, order flow + confirmation template, statuses/timeline, filters/CSV export, manual add, tickets (+ inbox tab), chat summaries (after 5 min quiet, via `ai_summary` job), notifications (waiting X min, new order, urgent ticket, AI paused/error).
@@ -436,7 +436,7 @@ Each phase = one branch `feat/support-phase-N-<name>`, one additive migration, `
 | Cost runaway. | Per-org monthly cap pauses AI; per-customer reply limit; cheap model routing for summaries/tagging. |
 | Polling load on Hostinger (many tabs every 4s). | Delta endpoints, indexed queries, pause when tab hidden, single polling hook. |
 | Meta webhook timeout / retries. | Persist synchronously (fast), AI in `after()`; idempotent upserts on `externalId`. |
-| Expiring media URLs. | On-demand proxy; retention decision Q6. |
+| Expiring media URLs. | On-demand proxy (D6); expired media shows a placeholder. |
 | Storing customer conversations and sending them to AI providers (privacy/Meta review). | Update privacy policy + data-deletion page; per-conversation delete in data-deletion flow; keys never logged. |
 | Migration failure in prod build. | Additive SQL only, tested on CI MySQL 8 from empty DB; you back up before merge; failed migration keeps previous release live (existing script). |
 | Bangla text search. | Catalog is small: load active items and rank in code (no FULLTEXT, which needs a Prisma preview feature and handles Bangla poorly). Conversation search uses `LIKE` on name/phone/preview. |
@@ -452,7 +452,7 @@ Each phase = one branch `feat/support-phase-N-<name>`, one additive migration, `
 - **D3. Instagram DMs:** `instagram_manage_messages` is submitted and **in review**. IG is built in Phase 1 and shown per account with an "awaiting Meta approval" status; it goes live once approved (test meanwhile with an app-role IG account).
 - **D4. Multiple Organizations:** undecided, so no change: the inbox stays scoped to the session's organization. An org switcher can be added later as separate work.
 - **D5. Brand accent:** stay blue by default, plus a new **admin UI/UX settings page** (`/settings/appearance`, system admin): accent colour (preset swatches incl. blue/orange), sidebar default (expanded / icon-only), default UI language (EN/বাংলা, once strings exist). Stored in a new `AppSetting` key/value table and applied as CSS variables in `AppShell`, so support pages use `var(--accent)` instead of hard-coded `blue-600`. Built in Phase 1.
-- **D6. Media retention:** fetch on demand **and** save a copy. Inbound media is downloaded once (in `after()`, size-capped, e.g. 16 MB) to a persistent directory outside the deploy folder (`SUPPORT_MEDIA_DIR`, must survive Hostinger redeploys) and served only through the auth-checked `/api/support/media/...` route. If the copy is missing, the route falls back to fetching from Meta. `attachments[].storedPath` records the file. Storage use shown on the settings page.
+- **D6. Media retention:** on-demand only, **no copies on disk**. Media is fetched from Meta through the auth-checked `/api/support/media/...` route when someone opens it. Accepted trade-off: older media (WhatsApp ids expire after ~30 days, Messenger CDN links sooner) shows as "media no longer available from Meta".
 - **D7. Conversation visibility:** admin setting, default **assigned only**. New `OrganizationSetting.inboxVisibility String @default("ASSIGNED")` (`ASSIGNED` = agents see conversations assigned to them plus unassigned ones; `ALL` = everyone with `support.inbox.view` sees all). Users with `support.ai.configure` (managers/admins) always see all. Enforced in every list/detail/messages API, not only in the UI. Editable in `/support/settings` → Team tab.
 - **D8. Template sending:** add WhatsApp template *sending* in Phase 1 (composer offers approved templates when the 24h window is closed).
 
