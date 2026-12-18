@@ -26,6 +26,12 @@ const permissions = [
   ["whatsapp.templates.manage", "Manage WhatsApp Templates"],
   ["whatsapp.numbers.manage", "Connect WhatsApp Numbers"],
 
+  ["support.inbox.view", "View Support Inbox"],
+  ["support.inbox.reply", "Reply in Support Inbox"],
+  ["support.ai.configure", "Configure Support AI"],
+  ["support.leads.manage", "Manage Leads, Orders & Tickets"],
+  ["support.calls.use", "Use Support Calls"],
+
   ["ads.view", "View Ads"],
   ["ads.manage", "Manage Ads"],
 
@@ -75,6 +81,11 @@ const roleDefinitions = [
       "facebook.messages.reply",
       "whatsapp.messages.reply",
       "whatsapp.templates.manage",
+      "support.inbox.view",
+      "support.inbox.reply",
+      "support.ai.configure",
+      "support.leads.manage",
+      "support.calls.use",
       "ads.view",
       "analytics.view",
       "social_accounts.view",
@@ -95,6 +106,10 @@ const roleDefinitions = [
       "whatsapp.messages.view",
       "facebook.messages.reply",
       "whatsapp.messages.reply",
+      "support.inbox.view",
+      "support.inbox.reply",
+      "support.leads.manage",
+      "support.calls.use",
     ],
   },
 
@@ -124,6 +139,7 @@ const roleDefinitions = [
       "facebook.comments.view",
       "facebook.messages.view",
       "whatsapp.messages.view",
+      "support.inbox.view",
       "ads.view",
       "analytics.view",
       "social_accounts.view",

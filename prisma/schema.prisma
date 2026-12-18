@@ -58,6 +58,9 @@ model Organization {
   jobs          AutomationJob[]
   analytics     AnalyticsSnapshot[]
   adActions     AdActionRequest[]
+  supportConversations SupportConversation[]
+  supportTags   SupportTag[]
+  savedReplies  SavedReply[]
 }
 
 model User {
@@ -76,6 +79,9 @@ model User {
   notifications Notification[]
   assignedThreads MessengerThread[]
   threadNotes MessengerNote[]
+  supportAssigned SupportConversation[] @relation("SupportAssignee")
+  supportNotes SupportNote[]
+  supportMessagesSent SupportMessage[] @relation("SupportMessageSender")
 }
 
 model Membership {
@@ -154,6 +160,7 @@ model SocialAccount {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   whatsappMessages WhatsAppMessage[]
+  supportConversations SupportConversation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -189,6 +196,8 @@ model OrganizationSetting {
   autoAssignInbox Boolean @default(false)
   enableAutomation Boolean @default(false)
   defaultPublishMode String @default("now")
+  // Support inbox visibility: ASSIGNED (agents see assigned + unassigned) or ALL.
+  inboxVisibility String @default("ASSIGNED")
   updatedAt DateTime @updatedAt
 }
 
@@ -263,6 +272,8 @@ model AutomationJob {
   maxAttempts Int @default(3)
   lockedUntil DateTime?
   lastError String? @db.Text
+  // One pending job per key (e.g. ai_reply:<conversationId>); cleared when the job finishes.
+  dedupeKey String? @unique
   completedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -329,4 +340,168 @@ model WhatsAppMessage {
   @@index([organizationId, socialAccountId, contactWaId, timestamp], map: "WhatsAppMessage_thread_idx")
   @@index([socialAccountId, timestamp])
   @@index([organizationId, direction, readAt], map: "WhatsAppMessage_unread_idx")
+}
+
+// ---------------------------------------------------------------------------
+// Support Suite (docs/support-suite-spec.md). Additive only.
+// ---------------------------------------------------------------------------
+
+enum SupportChannel {
+  FACEBOOK
+  INSTAGRAM
+  WHATSAPP
+  WEBSITE
+  CALL
+}
+
+enum SupportDirection {
+  IN
+  OUT
+  ECHO
+}
+
+enum SupportSenderType {
+  CUSTOMER
+  AI
+  STAFF
+  PHONE
+  SYSTEM
+}
+
+enum SupportConvStatus {
+  OPEN
+  RESOLVED
+}
+
+model SupportConversation {
+  id                   String            @id @default(cuid())
+  organizationId       String
+  socialAccountId      String
+  channel              SupportChannel
+  externalThreadId     String
+  graphConversationId  String?
+  igAccountId          String?
+  contactName          String?
+  contactPhone         String?
+  contactAddress       String?           @db.Text
+  contactAvatarUrl     String?           @db.Text
+  contactProfileUrl    String?           @db.Text
+  status               SupportConvStatus @default(OPEN)
+  assignedToId         String?
+  unreadCount          Int               @default(0)
+  lastMessageAt        DateTime?
+  lastMessagePreview   String?           @db.VarChar(255)
+  lastMessageDirection SupportDirection?
+  lastInboundAt        DateTime?
+  lastOutboundAt       DateTime?
+  windowExpiresAt      DateTime?
+  aiEnabled            Boolean           @default(true)
+  aiPausedReason       String?
+  aiPausedAt           DateTime?
+  aiResumeAt           DateTime?
+  aiReplyCount         Int               @default(0)
+  aiLockUntil          DateTime?
+  aiTyping             Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  organization  Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount            @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  assignedTo    User?                    @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages      SupportMessage[]
+  notes         SupportNote[]
+  tags          SupportConversationTag[]
+
+  @@unique([socialAccountId, channel, externalThreadId], map: "SupportConversation_account_thread_key")
+  @@index([organizationId, lastMessageAt])
+  @@index([organizationId, assignedToId, status])
+  @@index([organizationId, updatedAt])
+}
+
+model SupportMessage {
+  id                String            @id @default(cuid())
+  organizationId    String
+  conversationId    String
+  externalId        String?           @unique
+  direction         SupportDirection
+  senderType        SupportSenderType
+  senderUserId      String?
+  type              String
+  body              String?           @db.Text
+  attachments       Json?
+  replyToId         String?
+  replyToExternalId String?
+  status            String?
+  error             String?           @db.Text
+  aiProvider        String?
+  aiModel           String?
+  timestamp         DateTime
+  createdAt         DateTime          @default(now())
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?               @relation("SupportMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, timestamp])
+  @@index([organizationId, direction, timestamp])
+}
+
+model SupportNote {
+  id             String   @id @default(cuid())
+  organizationId String
+  conversationId String
+  authorId       String
+  text           String   @db.Text
+  createdAt      DateTime @default(now())
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model SupportTag {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  color          String   @default("slate")
+  createdAt      DateTime @default(now())
+
+  organization  Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversations SupportConversationTag[]
+
+  @@unique([organizationId, name])
+}
+
+model SupportConversationTag {
+  conversationId String
+  tagId          String
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  tag          SupportTag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, tagId])
+  @@index([tagId])
+}
+
+model SavedReply {
+  id             String   @id @default(cuid())
+  organizationId String
+  title          String
+  body           String   @db.Text
+  shortcut       String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, title])
+}
+
+// System-wide UI/UX settings (accent colour, sidebar default, default language).
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }

@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { encryptToken, getPages } from "@/lib/meta-connection";
+import { enableLiveInbox } from "@/lib/support/import";
 
 function same(a: string, b: string) {
   const x = Buffer.from(a), y = Buffer.from(b);
@@ -46,11 +47,13 @@ export async function GET(request: NextRequest) {
       // record when Meta did not return a dedicated Page access token.
       const pageTokenReturned = Boolean(page.access_token);
       const token = page.access_token || data.access_token;
-      await prisma.socialAccount.upsert({
+      const saved = await prisma.socialAccount.upsert({
         where: { organizationId_platform_externalAccountId: { organizationId: session.user.organizationId, platform: "FACEBOOK", externalAccountId: page.id } },
         create: { organizationId: session.user.organizationId, platform: "FACEBOOK", externalAccountId: page.id, name: page.name, status: "CONNECTED", avatarUrl: page.picture?.data?.url || null, accessTokenCiphertext: encryptToken(token), metadata: { followersCount: page.followers_count ?? null, tokenSource: pageTokenReturned ? "PAGE" : "BUSINESS_LOGIN" } },
         update: { name: page.name, status: "CONNECTED", avatarUrl: page.picture?.data?.url || null, accessTokenCiphertext: encryptToken(token), metadata: { followersCount: page.followers_count ?? null } },
       });
+      // Support inbox: subscribe the Page to messaging webhooks and record its Instagram account (best effort).
+      if (pageTokenReturned) await enableLiveInbox(session.user.organizationId, saved.id).catch((e) => console.error("Support inbox subscription failed", e instanceof Error ? e.message : "error"));
       count++;
     }
     await prisma.activityLog.create({ data: { organizationId: session.user.organizationId, actorUserId: session.user.id, action: "META_PAGES_CONNECTED", entityType: "SocialAccount", details: { count } } });

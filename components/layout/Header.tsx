@@ -18,6 +18,9 @@ const extraRoutes=[
  {label:"Activity Logs",href:"/activity-logs",permission:"activity_logs.view"},
  {label:"Connected Accounts",href:"/connected-accounts",permission:"social_accounts.view"},
  {label:"Settings",href:"/settings",permission:"settings.view"},
+ {label:"Support Inbox",href:"/support/inbox",permission:"support.inbox.view"},
+ {label:"Support Overview",href:"/support",permission:"support.inbox.view"},
+ {label:"Support Settings",href:"/support/settings",permission:"support.ai.configure"},
 ];
 
 export default function Header({permissions,systemAdmin,userName,roleName,pages,selectedPage,selectionKey,notifications}:Props){

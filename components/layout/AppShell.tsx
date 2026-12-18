@@ -4,7 +4,10 @@ import Header from "@/components/layout/Header";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {preferredPage} from "@/lib/workspace-page";
-import Sidebar from "@/components/layout/Sidebar";
+import ShellFrame from "@/components/layout/ShellFrame";
+import { getUiPreferences } from "@/lib/appearance";
+import { accentVars } from "@/lib/appearance-presets";
+import type { CSSProperties } from "react";
 
 export default async function AppShell({ children }: { children: ReactNode }) {
   const session = await auth();
@@ -19,14 +22,14 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const permissions = rolePermissions.map(p=>p.permission.key);
   if(user?.isSystemAdmin) permissions.push("users.manage","roles.manage");
   const selectedPage=pages.find(p=>p.id===preferred)?.id||pages[0]?.id||"";
+  const ui=await getUiPreferences();
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <Sidebar permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} />
-      <div className="min-h-screen lg:pl-[260px]">
+    <div className="min-h-screen bg-slate-100 text-slate-900" style={accentVars(ui.accent) as CSSProperties}>
+      <ShellFrame permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} initialCollapsed={ui.sidebarCollapsed}>
         <Header permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} userName={user?.name || "User"} roleName={user?.roleName || "Member"} pages={pages} selectedPage={selectedPage} selectionKey={org&&user?"hub-page-"+org+"-"+user.id:""} notifications={notifications.map(n=>({id:n.id,title:n.title,description:n.description,href:n.href,readAt:n.readAt?.toISOString()||null,createdAt:n.createdAt.toISOString()}))} />
         <main className="p-4 sm:p-6">{children}</main>
         <footer className="flex flex-wrap justify-center gap-x-5 gap-y-2 px-4 pb-6 text-xs text-slate-500"><Link href="/privacy-policy" className="hover:text-blue-600">Privacy Policy</Link><Link href="/terms-of-service" className="hover:text-blue-600">Terms of Service</Link><Link href="/data-deletion" className="hover:text-blue-600">Data Deletion</Link></footer>
-      </div>
+      </ShellFrame>
     </div>
   );
 }

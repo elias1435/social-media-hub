@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptToken, graphGet } from "@/lib/meta-connection";
+import { ingestMessage } from "@/lib/support/ingest";
 
 export async function POST(request: NextRequest) {
  const session=await auth(); const organizationId=session?.user?.organizationId;
@@ -43,6 +44,8 @@ export async function POST(request: NextRequest) {
     const code=reviewRequired?"META_APP_REVIEW_REQUIRED":windowExpired?"META_MESSAGING_WINDOW":metaError.code===10||metaError.code===200?"META_PERMISSION_DENIED":"META_SEND_REJECTED";
     return NextResponse.json({error:msg,code,metaCode:metaError.code??null},{status:422});
   }
+  // Support Suite dual-write (spec D1).
+  await ingestMessage({organizationId,socialAccountId:account.id,channel:"FACEBOOK",externalThreadId:recipientId,graphConversationId:conversationId,message:{externalId:String(data.message_id),direction:"OUT",senderType:"STAFF",senderUserId:session.user.id,type:"text",body:message,status:"sent",timestamp:new Date()}}).catch(()=>null);
   await prisma.activityLog.create({data:{organizationId,actorUserId:session.user.id,action:"FACEBOOK_MESSENGER_REPLIED",entityType:"SocialAccount",entityId:account.id,details:{conversationId,messageId:data.message_id}}}).catch(()=>{});
   return NextResponse.json({ok:true,messageId:data.message_id});
  }catch(e){
