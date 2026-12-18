@@ -59,3 +59,18 @@ The worker claims due jobs atomically. Jobs with ambiguous external Meta failure
 If production reports missing database tables, do not repeatedly redeploy or delete data. Confirm the migration was applied against the correct database, and inspect Hostinger logs. If the migration fails, keep the previous release running while resolving the SQL or access issue.
 
 The release probe `/api/version` only indicates code version, not that Meta or worker jobs are healthy.
+
+## Support Suite: Phase 1 (unified inbox)
+
+Migration `20261218180000_support_phase1_inbox` is additive: new `Support*`, `SavedReply` and `AppSetting` tables, `OrganizationSetting.inboxVisibility` (default `ASSIGNED`), nullable unique `AutomationJob.dedupeKey`, and the `support.*` permission keys (granted by role key to super_admin/admin/manager, customer_care and viewer). Back up the database before merging.
+
+Environment variables:
+- `SUPPORT_IGNORED_ECHO_APP_IDS` (optional): comma-separated Meta app ids whose Messenger/Instagram echoes are automated replies (for example Business Suite instant replies) and must not pause AI. Leave empty until an automated echo is seen pausing a conversation; the app id appears in the webhook log.
+- No other new variables. `META_WEBHOOK_VERIFY_TOKEN`, `META_APP_ID` and `META_APP_SECRET` are reused. Media is fetched from Meta on demand; nothing is stored on disk.
+
+Meta app dashboard (one-time, the webhook URL stays `/api/webhooks/meta`):
+1. Webhooks → **Page** object: subscribe to `messages`, `message_echoes`, `message_reads`, `message_deliveries`, `messaging_postbacks`.
+2. Webhooks → **Instagram** object: subscribe to `messages` (and `message_echoes` if offered). DMs stay limited until `instagram_manage_messages` is approved.
+3. In the app, open **Support Settings → Channels** and click **Enable live inbox** on each Page (reconnecting Pages via Meta login also does this), then **Import recent chats** / **Copy WhatsApp history**. Imports are idempotent and never trigger replies.
+
+After deploy, verify: `/support/inbox` loads for an admin, a restricted role gets the access panel and 403 from `/api/support/*`, and a test WhatsApp message appears in both `/whatsapp/inbox` and `/support/inbox`.

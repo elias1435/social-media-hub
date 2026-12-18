@@ -103,3 +103,62 @@ export function createTemplate(wabaId: string, token: string, template: Record<s
     body: template,
   });
 }
+
+// --- Support Suite additions -------------------------------------------------
+
+export function sendTemplate(
+  phoneNumberId: string,
+  token: string,
+  to: string,
+  name: string,
+  language: string,
+  bodyParams: string[] = [],
+) {
+  const template: Record<string, unknown> = { name, language: { code: language } };
+  if (bodyParams.length) {
+    template.components = [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }];
+  }
+  return waGraph<{ messages?: { id: string }[] }>(`${phoneNumberId}/messages`, token, {
+    body: { messaging_product: "whatsapp", recipient_type: "individual", to, type: "template", template },
+  });
+}
+
+export async function uploadMedia(phoneNumberId: string, token: string, file: Blob, filename: string): Promise<string> {
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", file.type || "application/octet-stream");
+  form.set("file", file, filename);
+  const res = await fetch(`${GRAPH}/${phoneNumberId}/media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+    cache: "no-store",
+    signal: AbortSignal.timeout(60000),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.id) throw new Error(json?.error?.message ?? `Media upload failed (${res.status})`);
+  return String(json.id);
+}
+
+export type WaMediaKind = "image" | "audio" | "video" | "document";
+
+export function sendMedia(
+  phoneNumberId: string,
+  token: string,
+  to: string,
+  kind: WaMediaKind,
+  mediaId: string,
+  opts: { caption?: string; filename?: string } = {},
+) {
+  const media: Record<string, unknown> = { id: mediaId };
+  if (opts.caption && kind !== "audio") media.caption = opts.caption;
+  if (opts.filename && kind === "document") media.filename = opts.filename;
+  return waGraph<{ messages?: { id: string }[] }>(`${phoneNumberId}/messages`, token, {
+    body: { messaging_product: "whatsapp", recipient_type: "individual", to, type: kind, [kind]: media },
+  });
+}
+
+/** Returns a short-lived download URL for a WhatsApp media id (download it with the same bearer token). */
+export function getMediaInfo(mediaId: string, token: string) {
+  return waGraph<{ url: string; mime_type?: string; file_size?: number }>(mediaId, token);
+}

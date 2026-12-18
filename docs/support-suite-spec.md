@@ -1,6 +1,6 @@
 # Support Suite — Phase 0 spec
 
-Status: **decisions recorded 2026-12-18 (§10, §11); awaiting go-ahead for Phase 1** (no feature code yet). Source brief: `docs/support-suite-prompt.md`.
+Status: **approved 2026-12-18; Phase 1 built on `feat/support-phase-1-inbox`** (see §12 for what differs from this plan). Source brief: `docs/support-suite-prompt.md`.
 Branch: `feat/support-phase-0-spec`. Written 2026-12-18 against `main` @ `0deddbf`.
 
 This document is the plan for adding an AI customer-support suite (unified inbox, AI auto-reply,
@@ -470,3 +470,11 @@ The reference is Presswayy's Omnichat screen. We match the structure and interac
 - **Sidebar:** the brief's icon-only collapsible sidebar. Phase 1 adds a collapse toggle to the existing `Sidebar` (expanded 260px ↔ icon-only ~72px with tooltips, remembered per user), defaulting from the appearance setting. Support items grouped: Inbox · Leads · Catalog · AI Setup · Calls · Insights · Settings.
 - Floating help/chat button bottom-right is **not** copied.
 - Mobile: list → thread → details as full-screen steps with a back button.
+
+## 12. Phase 1 as built (differences from the plan)
+
+- `SupportReadState` (per-agent read marker) was not needed: unread is per conversation (`unreadCount`), reset when anyone opens or replies.
+- The list poll fetches the latest 60 conversations every 12s instead of a `since` delta (simpler and handles reassignment/visibility changes); the open thread polls with `?after=` every 4.5s. Both go through `components/support/usePolling.ts`.
+- Messenger/Instagram echoes are processed 3s after the webhook response (`after()`), so replies sent by this app are already stored and never mistaken for a human takeover.
+- Instagram routing uses `SocialAccount.metadata.instagramId`, written when a Page's live inbox is enabled (Support Settings or Meta reconnect).
+- Privacy policy / data-deletion wording about stored conversations is **not** changed yet; it needs the owner's wording before Meta review.

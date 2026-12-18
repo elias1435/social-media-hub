@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyMetaSignature } from "@/lib/whatsapp";
+import { handleMessagingEntry, ingestWhatsApp, updateWhatsAppStatus } from "@/lib/support/webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,11 @@ export async function POST(req: NextRequest) {
         for (const change of entry.changes ?? []) {
           await handleWaChange(change.field, change.value);
         }
+      }
+    } else if (payload.object === "page" || payload.object === "instagram") {
+      // Messenger and Instagram DMs for the Support inbox.
+      for (const entry of payload.entry ?? []) {
+        await handleMessagingEntry(payload.object, entry);
       }
     }
   } catch (e) {
@@ -90,6 +96,10 @@ async function saveMessage(
       readAt: direction === "INBOUND" && !markRead ? null : new Date(),
     },
   });
+  // Support Suite dual-write (spec D1). Never let it break the legacy WhatsApp inbox.
+  await ingestWhatsApp(acc, m, direction, String(contactWaId), contactName, textOf(m), markRead).catch((e) =>
+    console.error("[webhook] support ingest failed", e instanceof Error ? e.message : e),
+  );
 }
 
 async function handleWaChange(field: string, value: any) {
@@ -104,6 +114,7 @@ async function handleWaChange(field: string, value: any) {
     }
     for (const s of value.statuses ?? []) {
       await prisma.whatsAppMessage.updateMany({ where: { waMessageId: s.id }, data: { status: s.status } });
+      if (s.id && s.status) await updateWhatsAppStatus(String(s.id), String(s.status)).catch(() => null);
     }
     return;
   }

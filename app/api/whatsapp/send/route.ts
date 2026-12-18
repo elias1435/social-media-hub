@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
 import { decryptToken } from "@/lib/meta-connection";
 import { sendText } from "@/lib/whatsapp";
+import { ingestMessage } from "@/lib/support/ingest";
 
 export const runtime = "nodejs";
 
@@ -61,6 +62,14 @@ export async function POST(req: NextRequest) {
           timestamp: new Date(),
         },
       });
+      // Support Suite dual-write (spec D1).
+      await ingestMessage({
+        organizationId,
+        socialAccountId: account.id,
+        channel: "WHATSAPP",
+        externalThreadId: String(to),
+        message: { externalId: waMessageId, direction: "OUT", senderType: "STAFF", senderUserId: userId, type: "text", body, status: "sent", timestamp: new Date() },
+      }).catch(() => null);
     }
     return NextResponse.json({ ok: true, id: waMessageId ?? null });
   } catch (e) {
