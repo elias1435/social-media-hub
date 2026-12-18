@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { decryptToken } from "@/lib/meta-connection";
 import { fetchMetaProfile } from "@/lib/support/channels/meta";
 import { ingestMessage, updateMessageStatus, type SupportAttachment } from "@/lib/support/ingest";
+import { scheduleAiReply } from "@/lib/support/ai-reply";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Meta webhook payloads are untyped JSON; every field is checked before use. */
 
@@ -38,7 +39,7 @@ export async function ingestWhatsApp(
     OUTBOUND: { d: "OUT", s: "STAFF" },
     ECHO: { d: "ECHO", s: "PHONE" },
   };
-  await ingestMessage({
+  const r = await ingestMessage({
     organizationId: acc.organizationId,
     socialAccountId: acc.id,
     channel: "WHATSAPP",
@@ -59,6 +60,10 @@ export async function ingestWhatsApp(
       timestamp: new Date(Number(m.timestamp ?? Math.floor(Date.now() / 1000)) * 1000),
     },
   });
+  // Phase 2: a live customer message may get an AI reply after the merge wait.
+  if (direction === "INBOUND" && !markRead && r.created) {
+    await scheduleAiReply(r.conversationId).catch((e) => console.error("[ai] schedule failed", e instanceof Error ? e.message : e));
+  }
 }
 
 export async function updateWhatsAppStatus(id: string, status: string) {
@@ -143,6 +148,7 @@ export async function handleMessagingEntry(object: "page" | "instagram", entry: 
           ...base,
           message: { externalId: String(message.mid), direction: "IN", senderType: "CUSTOMER", type, body, attachments, replyToExternalId: message.reply_to?.mid ?? null, timestamp },
         });
+        if (r.created) await scheduleAiReply(r.conversationId).catch((e) => console.error("[ai] schedule failed", e instanceof Error ? e.message : e));
         if (r.conversationCreated && acc.accessTokenCiphertext) {
           const token = acc.accessTokenCiphertext;
           after(async () => {

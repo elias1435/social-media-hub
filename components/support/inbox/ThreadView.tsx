@@ -280,7 +280,11 @@ export default function ThreadView({
           <button
             type="button"
             onClick={() => void toggleAi()}
-            title={t("aiPhase2")}
+            title={(() => {
+              const reason = meta?.aiPausedReason || conversation.aiPausedReason;
+              const key = ("pause_" + reason) as StringKey;
+              return reason && !aiActive ? `${t(key) || reason}. ${t("aiPhase2")}` : t("aiPhase2");
+            })()}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${aiActive ? "bg-green-50 text-green-700 ring-1 ring-green-200" : "bg-slate-100 text-slate-600"}`}
           >
             <Bot size={14} /> {aiActive ? t("aiOn") : meta?.aiPausedReason || conversation.aiPausedReason ? t("aiPaused") : t("aiOff")}

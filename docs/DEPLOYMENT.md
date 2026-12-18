@@ -74,3 +74,26 @@ Meta app dashboard (one-time, the webhook URL stays `/api/webhooks/meta`):
 3. In the app, open **Support Settings → Channels** and click **Enable live inbox** on each Page (reconnecting Pages via Meta login also does this), then **Import recent chats** / **Copy WhatsApp history**. Imports are idempotent and never trigger replies.
 
 After deploy, verify: `/support/inbox` loads for an admin, a restricted role gets the access panel and 403 from `/api/support/*`, and a test WhatsApp message appears in both `/whatsapp/inbox` and `/support/inbox`.
+
+## Support Suite: Phase 2 (AI auto-reply)
+
+Migration `20261219090000_support_phase2_ai` is additive: new tables `AiProvider`, `AiRoute`, `AiSettings`, `BusinessProfile`, `CatalogItem`, `AiUsage`. No existing column changes, no new permissions (Phase 1 already added `support.ai.configure`). Back up the database before merging.
+
+AI is **off** after deploy. Nothing replies to customers until someone switches it on in Support → Overview or Support Settings → AI behaviour.
+
+Setup after deploy:
+1. A system admin opens **Settings → AI Providers**, adds a provider, pastes its API key, clicks **Load models**, picks a model, enters the prices per 1M tokens (for cost estimates), clicks **Test connection** and enables it. Keys are encrypted with `SOCIAL_TOKEN_ENCRYPTION_KEY` and shown only as `••••last4`. If that encryption key ever changes, re-enter the AI keys too (same as Meta tokens).
+2. Optional: a second enabled provider becomes the fallback (lower priority number answers first). Optional per-task routing (customer replies / cheap tasks / vision) at the bottom of the same page; **vision** needs an image-capable model, otherwise customer photos follow the "unknown photo" rule.
+3. Fill **Support → Catalog** (or import CSV) and **Support Settings → Business profile** (delivery charges, payment methods, policies). The AI only quotes amounts found there.
+4. Test with a WhatsApp coexistence number first, then switch **AI behaviour** to *Always on* or *Schedule*.
+
+Environment variables (all optional, UI-stored keys always win):
+- `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`: fallback key for a provider card of that type that has no key saved.
+- `AI_PROVIDER` (`gemini` | `openai` | `anthropic`) + `AI_MODEL`: used only when no provider is enabled in the UI. Leave unset normally.
+- `CRON_SECRET` (existing): the per-minute `POST /api/automation/run` now also sweeps AI replies (retries after provider errors, replies dropped by a crash/restart). Keep the cron running.
+
+Behaviour notes for the owner:
+- Replies wait the merge time (default 10s; a new customer message restarts it), then answer all pending messages in one reply. AI never sends outside the 24h window.
+- A reply from the WhatsApp Business phone app or Business Suite pauses the AI for that conversation (default: until re-enabled in the inbox; optional auto-resume after N hours).
+- The AI pauses and notifies the team on: handoff, reply limit, an unrecognised photo, provider failure (after 3 tries), or a reply that mentioned a price not found in the catalog/business profile (the customer gets a safe "team will confirm" message instead; logged as `SUPPORT_AI_GUARDRAIL_BLOCKED`).
+- Monthly cost cap (AI behaviour tab) stops replies when the estimated spend reaches it. Estimates use the prices typed on the provider card.

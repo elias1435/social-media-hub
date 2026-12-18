@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { Download, RefreshCw, Trash2 } from "lucide-react";
 import ChannelIcon from "@/components/support/inbox/ChannelIcon";
 import { tagTone } from "@/components/support/inbox/ConversationList";
+import AiBehaviourTab from "@/components/support/settings/AiBehaviourTab";
+import BusinessProfileTab from "@/components/support/settings/BusinessProfileTab";
 
 type Account = { value: string; accountId: string; channel: "FACEBOOK" | "INSTAGRAM" | "WHATSAPP"; name: string; detail: string };
-type Tab = "channels" | "team" | "tags" | "replies";
+type Tab = "channels" | "ai" | "business" | "team" | "tags" | "replies";
 
 function PageStatus({ accountId }: { accountId: string }) {
   const [state, setState] = useState<{ live: boolean; fields: string[]; instagramUsername: string | null } | { error: string } | null>(null);
@@ -47,13 +49,16 @@ export default function SupportSettingsClient({
   accounts,
   tags: initialTags,
   replies: initialReplies,
+  initialTab,
 }: {
   visibility: "ASSIGNED" | "ALL";
   accounts: Account[];
   tags: Array<{ id: string; name: string; color: string }>;
   replies: Array<{ id: string; title: string; body: string }>;
+  initialTab?: string;
 }) {
-  const [tab, setTab] = useState<Tab>("channels");
+  const [tab, setTab] = useState<Tab>(initialTab === "ai" || initialTab === "business" ? initialTab : "channels");
+  const scopeAccounts = accounts.filter((a) => a.channel !== "INSTAGRAM").map((a) => ({ id: a.accountId, name: a.name, channel: a.channel }));
   const [visibility, setVisibility] = useState(initialVisibility);
   const [tags, setTags] = useState(initialTags);
   const [replies, setReplies] = useState(initialReplies);
@@ -87,7 +92,7 @@ export default function SupportSettingsClient({
     if (res.ok) setReplies((r) => r.filter((x) => x.id !== id));
   }
 
-  const tabs: Array<[Tab, string]> = [["channels", "Channels"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]];
+  const tabs: Array<[Tab, string]> = [["channels", "Channels"], ["ai", "AI behaviour"], ["business", "Business profile"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]];
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-2">
@@ -119,6 +124,8 @@ export default function SupportSettingsClient({
             ))}
           </div>
         )}
+        {tab === "ai" && <AiBehaviourTab accounts={scopeAccounts} />}
+        {tab === "business" && <BusinessProfileTab accounts={scopeAccounts} />}
         {tab === "team" && (
           <fieldset className="space-y-3">
             <legend className="font-semibold">Who can see which conversations</legend>

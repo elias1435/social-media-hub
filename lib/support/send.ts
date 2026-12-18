@@ -2,15 +2,16 @@ import "server-only";
 import type { SupportConversation, SupportSenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptToken } from "@/lib/meta-connection";
-import { sendMedia, sendTemplate, sendText, uploadMedia, type WaMediaKind } from "@/lib/whatsapp";
-import { sendMetaAttachment, sendMetaText } from "@/lib/support/channels/meta";
+import { sendMedia, sendMediaLink, sendTemplate, sendText, uploadMedia, type WaMediaKind } from "@/lib/whatsapp";
+import { sendMetaAttachment, sendMetaImageUrl, sendMetaText } from "@/lib/support/channels/meta";
 import { ingestMessage, type SupportAttachment } from "@/lib/support/ingest";
 import { isWindowOpen } from "@/lib/support/window";
 
 export type OutboundPayload =
   | { kind: "text"; text: string }
   | { kind: "file"; file: Blob; filename: string; caption?: string }
-  | { kind: "template"; name: string; language: string; params: string[]; preview: string };
+  | { kind: "template"; name: string; language: string; params: string[]; preview: string }
+  | { kind: "image_url"; url: string };
 
 export class SendError extends Error {
   constructor(message: string, public status: number, public code?: string) {
@@ -34,7 +35,7 @@ function attachmentKind(mime: string): "image" | "audio" | "video" | "file" {
 export async function sendOnConversation(
   conversation: SupportConversation,
   payload: OutboundPayload,
-  sender: { type: SupportSenderType; userId?: string | null },
+  sender: { type: SupportSenderType; userId?: string | null; ai?: { provider: string; model: string } },
 ) {
   const account = await prisma.socialAccount.findFirst({
     where: { id: conversation.socialAccountId, organizationId: conversation.organizationId, status: "CONNECTED" },
@@ -69,6 +70,10 @@ export async function sendOnConversation(
       type = "template";
       body = payload.preview;
       externalId = (await sendTemplate(account.externalAccountId, token, to, payload.name, payload.language, payload.params)).messages?.[0]?.id;
+    } else if (payload.kind === "image_url") {
+      type = "image";
+      externalId = (await sendMediaLink(account.externalAccountId, token, to, "image", payload.url)).messages?.[0]?.id;
+      attachments = [{ kind: "image", url: payload.url }];
     } else {
       const k = attachmentKind(payload.file.type);
       const waKind: WaMediaKind = k === "file" ? "document" : k;
@@ -112,6 +117,10 @@ export async function sendOnConversation(
         const captionId = await sendMetaText(account.externalAccountId, token, recipient, payload.caption);
         await store(conversation, captionId, "text", payload.caption, null, sender);
       }
+    } else if (payload.kind === "image_url") {
+      externalId = await sendMetaImageUrl(account.externalAccountId, token, recipient, payload.url);
+      type = "image";
+      attachments = [{ kind: "image", url: payload.url }];
     }
   } else {
     throw new SendError("This channel is not available yet.", 400);
@@ -127,7 +136,7 @@ async function store(
   type: string,
   body: string | null,
   attachments: SupportAttachment[] | null,
-  sender: { type: SupportSenderType; userId?: string | null },
+  sender: { type: SupportSenderType; userId?: string | null; ai?: { provider: string; model: string } },
 ) {
   const result = await ingestMessage({
     organizationId: conversation.organizationId,
@@ -146,5 +155,9 @@ async function store(
       timestamp: new Date(),
     },
   });
+  if (sender.ai && result.messageId) {
+    // Visible to system admins in the inbox tooltip (brief §4.2a).
+    await prisma.supportMessage.update({ where: { id: result.messageId }, data: { aiProvider: sender.ai.provider.slice(0, 190), aiModel: sender.ai.model.slice(0, 190) } }).catch(() => null);
+  }
   return { externalId, messageId: result.messageId };
 }

@@ -61,6 +61,10 @@ model Organization {
   supportConversations SupportConversation[]
   supportTags   SupportTag[]
   savedReplies  SavedReply[]
+  aiSettings    AiSettings[]
+  businessProfiles BusinessProfile[]
+  catalogItems  CatalogItem[]
+  aiUsage       AiUsage[]
 }
 
 model User {
@@ -161,6 +165,9 @@ model SocialAccount {
 
   whatsappMessages WhatsAppMessage[]
   supportConversations SupportConversation[]
+  aiSettings       AiSettings[]
+  businessProfiles BusinessProfile[]
+  catalogItems     CatalogItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -504,4 +511,150 @@ model AppSetting {
   value       Json
   updatedById String?
   updatedAt   DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------- Support Suite Phase 2 (AI)
+
+// System-wide AI provider credentials (system admin only). Keys are encrypted and never sent to the browser.
+model AiProvider {
+  id                String    @id @default(cuid())
+  kind              String // gemini | openai | anthropic | openai_compatible
+  label             String
+  baseUrl           String?   @db.Text
+  apiKeyCiphertext  String?   @db.Text
+  apiKeyLast4       String?
+  defaultModel      String?
+  inputPricePer1M   Decimal?  @db.Decimal(10, 4)
+  outputPricePer1M  Decimal?  @db.Decimal(10, 4)
+  enabled           Boolean   @default(false)
+  priority          Int       @default(100)
+  lastTestOk        Boolean?
+  lastTestAt        DateTime?
+  lastTestLatencyMs Int?
+  lastTestError     String?   @db.Text
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  routes AiRoute[]
+
+  @@index([enabled, priority])
+}
+
+// Task -> provider/model. organizationId/socialAccountId null = global default / org-level.
+model AiRoute {
+  id              String   @id @default(cuid())
+  task            String // chat_reply | cheap_tasks | vision | voice
+  organizationId  String?
+  socialAccountId String?
+  providerId      String
+  model           String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  provider AiProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([task, organizationId, socialAccountId])
+  @@index([providerId])
+}
+
+// AI behaviour per organization (socialAccountId null) or per page/number. One row per scope, enforced in code.
+model AiSettings {
+  id                       String   @id @default(cuid())
+  organizationId           String
+  socialAccountId          String?
+  mode                     String   @default("OFF") // OFF | ON | SCHEDULE
+  schedule                 Json?
+  mergeWaitSeconds         Int      @default(10)
+  replyLimitPerCustomer    Int      @default(10)
+  humanTakeoverResumeHours Int?
+  photoPolicy              String   @default("WHEN_ASKED") // ALWAYS | WHEN_ASKED | NEVER_LINK
+  unknownImageAction       String   @default("PAUSE_TICKET") // PAUSE_TICKET | ASK | CUSTOM
+  unknownImageMessage      String?  @db.Text
+  maxProductsPerReply      Int      @default(3)
+  alwaysMentionDelivery    Boolean  @default(true)
+  productTemplate          String?  @db.Text
+  orderChangeWindowHours   Int      @default(2)
+  monthlyCostCapUsd        Decimal? @db.Decimal(10, 2)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, socialAccountId])
+}
+
+model BusinessProfile {
+  id                    String   @id @default(cuid())
+  organizationId        String
+  socialAccountId       String?
+  businessName          String?
+  phone                 String?
+  paymentMethods        String?  @db.Text
+  openingHours          String?  @db.Text
+  deliveryPolicy        String?  @db.Text
+  refundPolicy          String?  @db.Text
+  servicesSummary       String?  @db.Text
+  deliveryChargeInside  Decimal? @db.Decimal(12, 2)
+  deliveryChargeOutside Decimal? @db.Decimal(12, 2)
+  deliveryZonesNote     String?  @db.Text
+  useEmoji              Boolean  @default(false)
+  language              String?
+  tone                  String?
+  faq                   String?  @db.Text
+  customInstructions    String?  @db.Text
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, socialAccountId])
+}
+
+model CatalogItem {
+  id              String   @id @default(cuid())
+  organizationId  String
+  socialAccountId String?
+  name            String
+  price           Decimal  @db.Decimal(12, 2)
+  oldPrice        Decimal? @db.Decimal(12, 2)
+  details         String?  @db.Text
+  images          Json?
+  link            String?  @db.Text
+  stockNote       String?
+  active          Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, active])
+  @@index([socialAccountId])
+}
+
+model AiUsage {
+  id               String   @id @default(cuid())
+  organizationId   String
+  conversationId   String?
+  task             String
+  providerId       String?
+  providerLabel    String?
+  model            String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  estimatedCostUsd Decimal  @default(0) @db.Decimal(10, 6)
+  latencyMs        Int      @default(0)
+  ok               Boolean  @default(true)
+  fallbackUsed     Boolean  @default(false)
+  error            String?  @db.Text
+  sandbox          Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId])
 }

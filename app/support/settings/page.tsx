@@ -8,10 +8,11 @@ import { supportAccountOptions } from "@/lib/support/accounts";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupportSettingsPage() {
+export default async function SupportSettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
   if (!access) return <NoAccess title="Support Settings" permission="support.ai.configure" />;
-  const [setting, accounts, tags, replies] = await Promise.all([
+  const [{ tab }, setting, accounts, tags, replies] = await Promise.all([
+    searchParams,
     prisma.organizationSetting.findUnique({ where: { organizationId: access.organizationId }, select: { inboxVisibility: true } }),
     supportAccountOptions(access.organizationId),
     prisma.supportTag.findMany({ where: { organizationId: access.organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true, color: true } }),
@@ -19,12 +20,13 @@ export default async function SupportSettingsPage() {
   ]);
   return (
     <AppShell>
-      <PageHeader title="Support Settings" description="Channels, inbox visibility, tags and saved replies. AI behaviour settings arrive in Phase 2." />
+      <PageHeader title="Support Settings" description="Channels, AI behaviour, business profile, inbox visibility, tags and saved replies." />
       <SupportSettingsClient
         visibility={(setting?.inboxVisibility as "ASSIGNED" | "ALL" | undefined) ?? "ASSIGNED"}
         accounts={accounts}
         tags={tags}
         replies={replies}
+        initialTab={tab}
       />
     </AppShell>
   );

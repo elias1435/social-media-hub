@@ -21,6 +21,7 @@ const extraRoutes=[
  {label:"Support Inbox",href:"/support/inbox",permission:"support.inbox.view"},
  {label:"Support Overview",href:"/support",permission:"support.inbox.view"},
  {label:"Support Settings",href:"/support/settings",permission:"support.ai.configure"},
+ {label:"Support Catalog",href:"/support/catalog",permission:"support.ai.configure"},
 ];
 
 export default function Header({permissions,systemAdmin,userName,roleName,pages,selectedPage,selectionKey,notifications}:Props){

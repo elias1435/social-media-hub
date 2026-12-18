@@ -162,3 +162,12 @@ export function sendMedia(
 export function getMediaInfo(mediaId: string, token: string) {
   return waGraph<{ url: string; mime_type?: string; file_size?: number }>(mediaId, token);
 }
+
+/** Sends an image/document by public https link (used for catalog photos chosen by the AI). */
+export function sendMediaLink(phoneNumberId: string, token: string, to: string, kind: "image" | "document", link: string, caption?: string) {
+  const media: Record<string, unknown> = { link };
+  if (caption) media.caption = caption;
+  return waGraph<{ messages?: { id: string }[] }>(`${phoneNumberId}/messages`, token, {
+    body: { messaging_product: "whatsapp", recipient_type: "individual", to, type: kind, [kind]: media },
+  });
+}
