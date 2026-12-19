@@ -21,7 +21,12 @@ export function decryptToken(value: string) {
   if (!iv || !tag || !body) throw new Error("Invalid encrypted token");
   const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+  try {
+    return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    // Auth-tag failure: the token was saved with a different SOCIAL_TOKEN_ENCRYPTION_KEY.
+    throw new Error("Saved token can't be decrypted (SOCIAL_TOKEN_ENCRYPTION_KEY changed). Reconnect this account.");
+  }
 }
 
 export async function graphGet<T>(path: string, token: string, params: Record<string, string> = {}): Promise<T> {
