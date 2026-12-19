@@ -153,3 +153,17 @@ export function isMetaCdnUrl(raw: string): boolean {
     return false;
   }
 }
+
+/** Sends an image by public https URL through the Send API (Meta downloads it). */
+export async function sendMetaImageUrl(pageId: string, token: string, recipientId: string, url: string): Promise<string> {
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(pageId)}/messages`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { url, is_reusable: true } } } }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.message_id) throw classify(data.error);
+  return String(data.message_id);
+}

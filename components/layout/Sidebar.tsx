@@ -29,6 +29,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   SlidersHorizontal,
+  Package,
+  Cpu,
 } from "lucide-react";
 
 export const menuItems = [
@@ -49,6 +51,7 @@ export const menuItems = [
 export const supportItems = [
   { label: "Support Inbox", icon: Inbox, href: "/support/inbox" },
   { label: "Support Overview", icon: LayoutGrid, href: "/support" },
+  { label: "Catalog", icon: Package, href: "/support/catalog" },
   { label: "Support Settings", icon: SlidersHorizontal, href: "/support/settings" },
 ];
 
@@ -59,9 +62,10 @@ const bottomItems = [
   { label: "Connected Accounts", icon: Link2, href: "/connected-accounts" },
   { label: "Settings", icon: Settings, href: "/settings" },
   { label: "Appearance", icon: Palette, href: "/settings/appearance" },
+  { label: "AI Providers", icon: Cpu, href: "/settings/ai-providers" },
 ];
 
-export const permissionByRoute:Record<string,string> = {"/":"dashboard.view","/facebook":"facebook.pages.view","/instagram":"social_accounts.view","/youtube":"social_accounts.view","/whatsapp":"whatsapp.messages.view","/ads-manager":"ads.view","/post-video":"facebook.posts.create","/content-planner":"facebook.posts.view","/facebook/comments":"facebook.comments.view","/facebook/messages":"facebook.messages.view","/analytics":"analytics.view","/team":"users.manage","/roles-permissions":"roles.manage","/activity-logs":"activity_logs.view","/connected-accounts":"social_accounts.view","/settings":"settings.view","/support":"support.inbox.view","/support/inbox":"support.inbox.view","/support/settings":"support.ai.configure"};
+export const permissionByRoute:Record<string,string> = {"/":"dashboard.view","/facebook":"facebook.pages.view","/instagram":"social_accounts.view","/youtube":"social_accounts.view","/whatsapp":"whatsapp.messages.view","/ads-manager":"ads.view","/post-video":"facebook.posts.create","/content-planner":"facebook.posts.view","/facebook/comments":"facebook.comments.view","/facebook/messages":"facebook.messages.view","/analytics":"analytics.view","/team":"users.manage","/roles-permissions":"roles.manage","/activity-logs":"activity_logs.view","/connected-accounts":"social_accounts.view","/settings":"settings.view","/support":"support.inbox.view","/support/inbox":"support.inbox.view","/support/settings":"support.ai.configure","/support/catalog":"support.ai.configure"};
 
 function isActive(pathname: string, href: string) {
   if (href === "/" || href === "/support" || href === "/settings") return pathname === href;
@@ -71,7 +75,7 @@ function isActive(pathname: string, href: string) {
 export default function Sidebar({permissions,systemAdmin,collapsed=false,onToggleCollapsed}:{permissions:string[];systemAdmin:boolean;collapsed?:boolean;onToggleCollapsed?:()=>void}) {
   const pathname = usePathname();
   const [mobileOpen,setMobileOpen]=useState(false);
-  const allowed=(href:string)=>href==="/settings/appearance"?systemAdmin:systemAdmin||(href!=="/team"&&href!=="/roles-permissions"&&permissions.includes(permissionByRoute[href]||"__unavailable__"));
+  const allowed=(href:string)=>href==="/settings/appearance"||href==="/settings/ai-providers"?systemAdmin:systemAdmin||(href!=="/team"&&href!=="/roles-permissions"&&permissions.includes(permissionByRoute[href]||"__unavailable__"));
   // Collapsed (icons only) applies from the lg breakpoint; the mobile drawer is always expanded.
   const hide=collapsed?"lg:hidden":"";
   const linkClass=(active:boolean)=>`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${collapsed?"lg:justify-center lg:px-0":""} ${active?"bg-[var(--accent-600)] text-white":"text-slate-200 hover:bg-white/10"}`;

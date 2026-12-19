@@ -478,3 +478,15 @@ The reference is Presswayy's Omnichat screen. We match the structure and interac
 - Messenger/Instagram echoes are processed 3s after the webhook response (`after()`), so replies sent by this app are already stored and never mistaken for a human takeover.
 - Instagram routing uses `SocialAccount.metadata.instagramId`, written when a Page's live inbox is enabled (Support Settings or Meta reconnect).
 - Privacy policy / data-deletion wording about stored conversations is **not** changed yet; it needs the owner's wording before Meta review.
+
+## 13. Phase 2 as built (differences from the plan)
+
+- `AiSettings.mode` is a string (`OFF`/`ON`/`SCHEDULE`) rather than a new enum; schedule slots are `{day 0–6, from, to}` in the org timezone and may cross midnight.
+- The global AI switch is `PUT /api/support/ai-settings { scope, mode }` (no separate `support/ai-mode` route). `GET ?summary=1` feeds the Overview card and the inbox header badge.
+- Tools in Phase 2: `search_catalog`, `get_business_info`, `save_customer_details` (writes contact name/phone/address on the conversation), `handoff_to_human`, `send_product_images`. Leads, orders and tickets tools arrive with their tables in Phase 4; until then a handoff pauses the AI and notifies the assignee (or the managers when unassigned).
+- Price guardrail: amounts with ৳/tk/taka/টাকা/BDT/Rs/"/-" (Bangla digits too) must equal a catalog price/old price, a delivery charge, price × 1–5, price × qty + delivery, or a price difference. Anything else replaces the reply with a safe message and hands off.
+- Vision: when a `vision` route is configured the photo is matched against catalog names (bytes fetched in memory only, D6); otherwise every customer photo follows `unknownImageAction`.
+- Provider fallback: the routed provider (page → org → global, else first enabled by priority) plus one fallback (next enabled provider). 20s timeout per call. Provider-native assistant content (Claude thinking blocks, Gemini thought signatures) is replayed verbatim within the tool loop.
+- Retries: provider failure → job back to `PENDING` after 30s/60s (picked up by the cron sweep), then `FAILED` + pause `ERROR`. Any failure after a send was attempted → `NEEDS_REVIEW` + pause (never double-reply). A crashed run (job still `RUNNING` past its lock) → `NEEDS_REVIEW` + pause.
+- Catalog photos sent by the AI go by https link (WhatsApp `image.link`, Messenger attachment `url`); the inbox shows them by redirecting to that owner-entered URL.
+- Local verification used a mock OpenAI-compatible server and a local stand-in for graph.facebook.com: reply with tools, merge wait, guardrail, handoff, human takeover, reply limit, fallback, retry via cron, crash recovery via cron, Messenger reply + own-echo ignored. Gemini and Anthropic adapters were checked against mocks of their documented request/response shapes. No real provider or Meta call was made.

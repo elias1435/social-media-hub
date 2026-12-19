@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Info, X } from "lucide-react";
 import { translator } from "@/lib/support/strings";
+import AiModeBadge from "@/components/support/inbox/AiModeBadge";
 import { LOCALE_COOKIE, type Locale } from "@/lib/appearance-presets";
 import { usePolling } from "../usePolling";
 import ChannelIcon from "./ChannelIcon";
@@ -158,6 +159,7 @@ export default function InboxClient({
             </div>
           )}
         </div>
+        <AiModeBadge accountId={selectedAccount?.accountId ?? null} t={t} />
         <div className="ml-auto flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Language">
           {(["en", "bn"] as const).map((l) => (
             <button key={l} type="button" aria-pressed={locale === l} onClick={() => changeLocale(l)} className={`rounded-md px-2.5 py-1 ${locale === l ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>

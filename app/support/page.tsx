@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Bot, CircleCheck, Circle, Inbox, MailWarning, MessageCircle, Settings2 } from "lucide-react";
+import { CircleCheck, Circle, Inbox, MailWarning, MessageCircle, Settings2 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import NoAccess from "@/components/support/NoAccess";
 import ChannelIcon from "@/components/support/inbox/ChannelIcon";
+import AiStatusCard from "@/components/support/AiStatusCard";
 import { prisma } from "@/lib/prisma";
 import { getSupportAccess, visibleConversationWhere } from "@/lib/support/permissions";
 import { supportAccountOptions } from "@/lib/support/accounts";
@@ -38,12 +39,18 @@ export default async function SupportDashboard() {
     { label: "Unread", value: unread, icon: MessageCircle },
     { label: "Messages in / out (24h)", value: inbound24h + " / " + outbound24h, icon: MessageCircle },
   ];
+  const [catalogCount, profileCount, aiOnCount] = await Promise.all([
+    prisma.catalogItem.count({ where: { organizationId: access.organizationId, active: true } }),
+    prisma.businessProfile.count({ where: { organizationId: access.organizationId } }),
+    prisma.aiSettings.count({ where: { organizationId: access.organizationId, mode: { not: "OFF" } } }),
+  ]);
   const steps = [
     { label: "Connect a channel", done: accounts.length > 0, href: "/connected-accounts" },
     { label: "Enable the live inbox on your Pages", done: pages.length > 0 && subscribed >= pages.length, href: "/support/settings" },
     { label: "Import recent conversations", done: perChannel.length > 0, href: "/support/settings" },
-    { label: "Add services/products (Phase 2)", done: false, href: null },
-    { label: "Turn on AI (Phase 2)", done: false, href: null },
+    { label: "Add services/products to the catalog", done: catalogCount > 0, href: "/support/catalog" },
+    { label: "Fill in the business profile", done: profileCount > 0, href: "/support/settings?tab=business" },
+    { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/settings?tab=ai" },
   ];
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
   return (
@@ -95,10 +102,8 @@ export default async function SupportDashboard() {
               </div>
             ))}
           </div>
-          <p className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            <Bot size={16} /> AI auto-replies: <b>Off</b>. The AI assistant is built in Phase 2.
-          </p>
         </section>
+        <AiStatusCard canConfigure={access.canConfigure} />
       </div>
     </AppShell>
   );

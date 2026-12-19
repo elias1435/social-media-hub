@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/support/med
   const access = await getSupportAccess();
   if (!access) return forbidden();
   const { messageId, index } = await ctx.params;
-  const message = await prisma.supportMessage.findFirst({ where: { id: messageId, organizationId: access.organizationId }, select: { conversationId: true, attachments: true } });
+  const message = await prisma.supportMessage.findFirst({ where: { id: messageId, organizationId: access.organizationId }, select: { conversationId: true, attachments: true, senderType: true } });
   if (!message) return fail("Not found", 404);
   const conv = await findVisibleConversation(access, message.conversationId);
   if (!conv) return fail("Not found", 404);
@@ -35,6 +35,9 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/support/med
       upstream = await fetch(info.url, { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(30000) });
     } else if (att.url && isMetaCdnUrl(att.url)) {
       upstream = await fetch(att.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    } else if (att.url && message.senderType === "AI" && att.url.startsWith("https://")) {
+      // Catalog photo the AI sent by link (owner-entered https URL): show it directly, nothing is proxied.
+      return NextResponse.redirect(att.url, 302);
     } else {
       return fail("Media is no longer available from Meta", 410);
     }
