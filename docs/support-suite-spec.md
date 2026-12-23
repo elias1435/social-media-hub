@@ -516,3 +516,14 @@ Brought forward from Phase 5 at Tuvia's request:
 - **Customer waiting alert**: optional minutes setting; the cron notifies once per unanswered customer message (skipped while an AI reply is pending).
 - **UI**: `/support/leads` (date presets, status chips, search, CSV export, manual add, order drawer with status/timeline), `/support/summaries` (+ CSV), inbox Orders and Tickets tabs, customer panel (summary, orders, tickets), Support settings tabs "Lead fields" and "Orders & alerts", menu entries.
 - **Permissions**: orders, tickets, lead-field reads and the order catalog list need `support.leads.manage`; lead-field edits and order settings need `support.ai.configure`; summaries need `support.inbox.view` (visible chats only).
+
+## 17. Phase 5 as built (follow-ups, comment replies, dashboard)
+
+- **Migration** `20261224120000_support_phase5_insights` (additive): `FollowUpRule`, `CommentRule`, `CommentReplyLog`; `SupportConversation.followUpCount` (default 0) and `.followUpLastAt`.
+- **Existing customers are never written to** (Tuvia, 2026-12-23):
+  - Follow-ups pass `checkAiEligibility`, so "Only answer new customers" applies; they are also limited to chats whose last message is the AI's own reply (never after staff), inside the 24h window (10-minute margin), with no order placed, at most 1–3 per customer until the customer writes again. WhatsApp follow-ups after 24h (templates) are not sent.
+  - Comment auto-replies answer only comments created after the rule was switched on (re-enabling resets that time), skip comments the Page already answered, and skip anyone who already had a chat with the Page before the rule was on (`SKIPPED_EXISTING` in `CommentReplyLog`). Each comment is handled once.
+  - Both are off by default and are set in Support settings → Follow-ups / Comment replies (`support.ai.configure`).
+- **Comment replies** use keyword rules (optional post ID, comma-separated keywords, public reply and/or private Messenger reply via the Private Replies API). They poll the latest 10 posts of each Page with an enabled rule once a minute from the cron, so no new webhook subscription is needed. AI-written comment replies are not included yet. Needs `pages_manage_engagement` and `pages_messaging` (both pending at Meta).
+- **Dashboard** (`/support`): today's orders, sales and customers; AI share of replies (7 days); customer messages per day (30 days, hover and table view); busiest hours heatmap (90 days, org timezone); top products and customers this month; AI usage and cost this month; team performance (replies and average reply time per member, 30 days; managers only).
+- The switch of `/whatsapp/inbox` and `/facebook/messages` to `/support/inbox` already shipped in PR #32.

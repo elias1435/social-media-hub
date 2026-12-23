@@ -108,3 +108,9 @@ Behaviour notes for the owner:
 - No new environment variables. Migration `20261224090000_support_phase4_orders` is additive; back up the database before merging.
 - The per-minute cron (`/api/automation/run`) now also writes chat summaries (5 minutes after a chat goes quiet, using the AI provider) and sends "customer waiting" alerts when that setting is on. Summaries can be turned off in Support settings → Orders & alerts.
 - Before the AI takes real orders, check Support settings → Lead fields and → Orders & alerts (confirmation message), and set both delivery charges in the business profile: without a delivery charge the AI hands the order to the team instead of placing it.
+
+### Support Suite Phase 5 (follow-ups, comment replies, dashboard)
+
+- No new environment variables. Migration `20261224120000_support_phase5_insights` is additive; back up the database before merging.
+- Follow-ups and comment auto-replies are off until switched on in Support settings, and both run from the per-minute cron. Comment replies read each Page's latest 10 posts once a minute (one Graph API call per Page with an active rule).
+- Comment replies need Meta to approve `pages_manage_engagement` (public replies) and `pages_messaging` (private replies). Until then they only work for people with a role on the Meta app.

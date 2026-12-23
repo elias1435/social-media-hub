@@ -8,11 +8,13 @@ import AiBehaviourTab from "@/components/support/settings/AiBehaviourTab";
 import BusinessProfileTab from "@/components/support/settings/BusinessProfileTab";
 import LeadFieldsTab from "@/components/support/settings/LeadFieldsTab";
 import OrdersTab from "@/components/support/settings/OrdersTab";
+import FollowUpsTab from "@/components/support/settings/FollowUpsTab";
+import CommentRulesTab from "@/components/support/settings/CommentRulesTab";
 import SoundSettings from "@/components/support/SoundSettings";
 import { translator } from "@/lib/support/strings";
 
 type Account = { value: string; accountId: string; channel: "FACEBOOK" | "INSTAGRAM" | "WHATSAPP"; name: string; detail: string };
-type Tab = "channels" | "ai" | "business" | "leads" | "orders" | "notifications" | "team" | "tags" | "replies";
+type Tab = "channels" | "ai" | "business" | "leads" | "orders" | "followups" | "comments" | "notifications" | "team" | "tags" | "replies";
 const tEn = translator("en");
 
 function PageStatus({ accountId }: { accountId: string }) {
@@ -62,7 +64,7 @@ export default function SupportSettingsClient({
   replies: Array<{ id: string; title: string; body: string }>;
   initialTab?: string;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab === "ai" || initialTab === "business" || initialTab === "leads" || initialTab === "orders" || initialTab === "notifications" ? initialTab : "channels");
+  const [tab, setTab] = useState<Tab>(initialTab === "ai" || initialTab === "business" || initialTab === "leads" || initialTab === "orders" || initialTab === "followups" || initialTab === "comments" || initialTab === "notifications" ? initialTab : "channels");
   const scopeAccounts = accounts.filter((a) => a.channel !== "INSTAGRAM").map((a) => ({ id: a.accountId, name: a.name, channel: a.channel }));
   const [visibility, setVisibility] = useState(initialVisibility);
   const [tags, setTags] = useState(initialTags);
@@ -97,7 +99,7 @@ export default function SupportSettingsClient({
     if (res.ok) setReplies((r) => r.filter((x) => x.id !== id));
   }
 
-  const tabs: Array<[Tab, string]> = [["channels", "Channels"], ["ai", "AI behaviour"], ["business", "Business profile"], ["leads", "Lead fields"], ["orders", "Orders & alerts"], ["notifications", "Notifications"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]];
+  const tabs: Array<[Tab, string]> = [["channels", "Channels"], ["ai", "AI behaviour"], ["business", "Business profile"], ["leads", "Lead fields"], ["orders", "Orders & alerts"], ["followups", "Follow-ups"], ["comments", "Comment replies"], ["notifications", "Notifications"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]];
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-2">
@@ -133,6 +135,8 @@ export default function SupportSettingsClient({
         {tab === "business" && <BusinessProfileTab accounts={scopeAccounts} />}
         {tab === "leads" && <LeadFieldsTab />}
         {tab === "orders" && <OrdersTab />}
+        {tab === "followups" && <FollowUpsTab accounts={scopeAccounts} />}
+        {tab === "comments" && <CommentRulesTab accounts={scopeAccounts} />}
         {tab === "notifications" && <SoundSettings t={tEn} />}
         {tab === "team" && (
           <fieldset className="space-y-3">

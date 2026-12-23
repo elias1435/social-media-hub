@@ -71,6 +71,8 @@ model Organization {
   supportOrders SupportOrder[]
   tickets Ticket[]
   chatSummaries ChatSummary[]
+  followUpRules FollowUpRule[]
+  commentRules CommentRule[]
 }
 
 model User {
@@ -425,6 +427,9 @@ model SupportConversation {
   aiTyping             Boolean           @default(false)
   // Phase 4: when the team was told this customer is waiting (cleared by the next reply).
   waitAlertedAt        DateTime?
+  // Phase 5: automatic follow-ups sent since the customer's last message.
+  followUpCount        Int               @default(0)
+  followUpLastAt       DateTime?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
@@ -885,5 +890,61 @@ model ChatSummary {
   conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Support Suite Phase 5: follow-ups and comment automation. Additive only.
+// ---------------------------------------------------------------------------
+
+// Re-engage a customer who went quiet after an AI reply (inside the 24h window only). Off until enabled.
+model FollowUpRule {
+  id              String   @id @default(cuid())
+  organizationId  String
+  socialAccountId String?
+  enabled         Boolean  @default(false)
+  delayMinutes    Int      @default(120)
+  maxAttempts     Int      @default(1)
+  message         String   @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, socialAccountId])
+}
+
+// Keyword auto-replies to Facebook Page comments. Only comments written after enabledAt are answered.
+model CommentRule {
+  id              String    @id @default(cuid())
+  organizationId  String
+  socialAccountId String
+  name            String
+  postId          String?
+  keywords        Json?
+  publicReply     String?   @db.Text
+  privateReply    String?   @db.Text
+  enabled         Boolean   @default(false)
+  enabledAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, socialAccountId])
+}
+
+// One row per comment the automation handled (or skipped), so it never answers twice.
+model CommentReplyLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  commentId      String   @unique
+  ruleId         String?
+  outcome        String // REPLIED | SKIPPED_EXISTING | FAILED
+  publicReplyId  String?
+  privateReplyId String?
+  error          String?  @db.Text
+  createdAt      DateTime @default(now())
+
   @@index([organizationId, createdAt])
 }
