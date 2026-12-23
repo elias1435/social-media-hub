@@ -5,6 +5,7 @@ import type { AiToolDef } from "@/lib/ai/types";
 import type { EffectiveAiSettings } from "@/lib/support/ai-config";
 import { isOrderTool, orderToolDefs, runOrderTool } from "@/lib/support/ai-order-tools";
 import type { LeadFieldDef } from "@/lib/support/orders";
+import { rankCatalogItems } from "@/lib/support/catalog-search";
 import { isTicketReason, type TicketReason } from "@/lib/support/tickets";
 
 /** What the tools are allowed to touch: one organization, one page/number, one conversation (spec §5.3). */
@@ -88,19 +89,13 @@ export function toolDefs(settings: EffectiveAiSettings, leadFields: LeadFieldDef
   return defs;
 }
 
-function tokens(q: string) {
-  return [...new Set(q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 2))].slice(0, 8);
-}
-
 /** Runs one tool call. Returns JSON text for the model; never throws. */
 export async function runTool(name: string, args: Record<string, unknown>, scope: ToolScope, settings: EffectiveAiSettings, profile: BusinessProfile | null, state: ToolState): Promise<{ content: string; isError?: boolean }> {
   try {
     if (name === "search_catalog") {
-      const words = tokens(typeof args.query === "string" ? args.query : "");
-      const where: Prisma.CatalogItemWhereInput = words.length
-        ? { AND: [catalogScope(scope), { OR: words.flatMap((w) => [{ name: { contains: w } }, { details: { contains: w } }]) }] }
-        : catalogScope(scope);
-      const items = await prisma.catalogItem.findMany({ where, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: Math.max(3, Math.min(10, settings.maxProductsPerReply * 2)) });
+      const query = typeof args.query === "string" ? args.query : "";
+      const all = await prisma.catalogItem.findMany({ where: catalogScope(scope), orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+      const items = rankCatalogItems(all, query).slice(0, Math.max(3, Math.min(10, settings.maxProductsPerReply * 2)));
       for (const i of items) {
         state.prices.push(Number(i.price));
         if (i.oldPrice != null) state.prices.push(Number(i.oldPrice));
