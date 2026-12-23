@@ -420,6 +420,8 @@ model SupportConversation {
   aiEnabled            Boolean           @default(true)
   // Phase 3: staff turned the AI on for this existing customer by hand (bypasses "only new customers").
   aiAllowedExistingAt  DateTime?
+  // Set once Meta / the old WhatsApp inbox confirmed this person never wrote before AI was turned on.
+  customerCheckedAt    DateTime?
   aiPausedReason       String?
   aiPausedAt           DateTime?
   aiResumeAt           DateTime?
