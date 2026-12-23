@@ -114,3 +114,9 @@ Behaviour notes for the owner:
 - No new environment variables. Migration `20261224120000_support_phase5_insights` is additive; back up the database before merging.
 - Follow-ups and comment auto-replies are off until switched on in Support settings, and both run from the per-minute cron. Comment replies read each Page's latest 10 posts once a minute (one Graph API call per Page with an active rule).
 - Comment replies need Meta to approve `pages_manage_engagement` (public replies) and `pages_messaging` (private replies). Until then they only work for people with a role on the Meta app.
+
+### Support Suite Phase 6 (phone line settings)
+
+- No new environment variables. The SIP password entered in Support settings, Voice & calls, is encrypted with `SOCIAL_TOKEN_ENCRYPTION_KEY`. If that key changes, enter the password again.
+- Migration `20261224150000_support_phase6_calls` is additive. Back up the database before merging.
+- The server test makes one outgoing WebSocket (wss) connection from the Hostinger app to the provider's address. Outbound connections must be allowed, which is the default on Hostinger.

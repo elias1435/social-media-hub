@@ -72,6 +72,7 @@ model Organization {
   tickets Ticket[]
   chatSummaries ChatSummary[]
   followUpRules FollowUpRule[]
+  callSettings CallSettings?
   commentRules CommentRule[]
 }
 
@@ -947,4 +948,23 @@ model CommentReplyLog {
   createdAt      DateTime @default(now())
 
   @@index([organizationId, createdAt])
+}
+
+// Support Suite Phase 6: phone line (SIP over WebSocket) settings per organization. Password encrypted, never sent to the browser.
+model CallSettings {
+  organizationId     String       @id
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  enabled            Boolean      @default(false)
+  providerName       String?
+  sipWssUrl          String?      @db.Text
+  sipDomain          String?
+  username           String?
+  passwordCiphertext String?      @db.Text
+  callerNumber       String?
+  recordCalls        Boolean      @default(false)
+  lastTestOk         Boolean?
+  lastTestAt         DateTime?
+  lastTestError      String?      @db.Text
+  updatedById        String?
+  updatedAt          DateTime     @updatedAt
 }
