@@ -10,6 +10,8 @@ import ChannelIcon from "./ChannelIcon";
 import ConversationList, { type Tab } from "./ConversationList";
 import ThreadView from "./ThreadView";
 import CustomerPanel from "./CustomerPanel";
+import { CommentDetail, CommentList, CommentPostPanel, type InboxComment } from "./Comments";
+import { SoundToggleButton } from "@/components/support/SoundSettings";
 import type { Channel, Conversation, InboxAccount } from "./types";
 import { setPreferenceCookie } from "@/lib/client-cookie";
 
@@ -20,20 +22,29 @@ export default function InboxClient({
   canReply,
   initialLocale,
   initialConversationId,
+  initialAccountId = "",
+  initialTab,
   banners,
 }: {
   accounts: InboxAccount[];
   canReply: boolean;
   initialLocale: Locale;
   initialConversationId: string;
+  /** SocialAccount id from ?account= (links from the old Messenger/WhatsApp pages). */
+  initialAccountId?: string;
+  initialTab?: Tab;
   banners: Banner[];
 }) {
   const router = useRouter();
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const t = useMemo(() => translator(locale), [locale]);
-  const [account, setAccount] = useState("all");
+  const [account, setAccount] = useState(() => {
+    if (!initialAccountId) return "all";
+    const forTab = accounts.find((a) => a.accountId === initialAccountId && (initialTab !== "comments" || a.channel === "FACEBOOK"));
+    return (forTab ?? accounts.find((a) => a.accountId === initialAccountId))?.value ?? "all";
+  });
   const [accountOpen, setAccountOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("messages");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "messages");
   const [channel, setChannel] = useState<Channel | "ALL">("ALL");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -84,6 +95,35 @@ export default function InboxClient({
   useEffect(() => {
     void Promise.resolve().then(loadList);
   }, [loadList]);
+
+  // Comments tab: Facebook comments read live from Meta, refreshed every 60s while the tab is open.
+  const [comments, setComments] = useState<InboxComment[]>([]);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentErrors, setCommentErrors] = useState<string[]>([]);
+  const [canReplyComments, setCanReplyComments] = useState(false);
+  const [unrepliedComments, setUnrepliedComments] = useState(false);
+  const [selectedCommentId, setSelectedCommentId] = useState("");
+  const commentAccount = selectedAccount && selectedAccount.channel === "FACEBOOK" ? selectedAccount.accountId : "";
+  const loadComments = useCallback(async () => {
+    if (tab !== "comments") return true;
+    const res = await fetch("/api/support/comments" + (commentAccount ? "?account=" + encodeURIComponent(commentAccount) : ""), { cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setCommentErrors([json.error || "Could not load comments"]);
+      setCommentsLoaded(true);
+      return res.status === 403;
+    }
+    setComments(json.comments ?? []);
+    setCommentErrors(json.errors ?? []);
+    setCanReplyComments(Boolean(json.canReply));
+    setCommentsLoaded(true);
+    return true;
+  }, [tab, commentAccount]);
+  usePolling(loadComments, 60000, tab === "comments");
+  useEffect(() => {
+    if (tab === "comments") void Promise.resolve().then(loadComments);
+  }, [tab, loadComments]);
+  const selectedComment = comments.find((c) => c.id === selectedCommentId) ?? null;
 
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
   const [fallback, setFallback] = useState<Conversation | null>(null);
@@ -160,7 +200,10 @@ export default function InboxClient({
           )}
         </div>
         <AiModeBadge accountId={selectedAccount?.accountId ?? null} t={t} />
-        <div className="ml-auto flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Language">
+        <div className="ml-auto">
+          <SoundToggleButton t={t} />
+        </div>
+        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Language">
           {(["en", "bn"] as const).map((l) => (
             <button key={l} type="button" aria-pressed={locale === l} onClick={() => changeLocale(l)} className={`rounded-md px-2.5 py-1 ${locale === l ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>
               {l === "en" ? "EN" : "বাংলা"}
@@ -200,13 +243,36 @@ export default function InboxClient({
             selectedId={selectedId}
             onSelect={choose}
             unrepliedCount={unreplied}
+            commentsSlot={
+              <CommentList
+                t={t}
+                comments={comments}
+                loaded={commentsLoaded}
+                errors={commentErrors}
+                unrepliedOnly={unrepliedComments}
+                setUnrepliedOnly={setUnrepliedComments}
+                selectedId={selectedCommentId}
+                onSelect={(id) => {
+                  setSelectedCommentId(id);
+                  setView("thread");
+                }}
+              />
+            }
           />
         </section>
         <section className={`${card} ${view === "thread" ? "flex" : view === "details" ? "hidden xl:flex" : "hidden lg:flex"} flex-col`} aria-label="Conversation">
-          <ThreadView key={current?.id ?? "none"} t={t} conversation={current} canReply={canReply} onBack={() => setView("list")} onShowDetails={() => setView("details")} onChanged={refresh} />
+          {tab === "comments" ? (
+            <CommentDetail key={selectedComment?.id ?? "none"} t={t} comment={selectedComment} canReply={canReplyComments} onBack={() => setView("list")} onChanged={() => void loadComments()} />
+          ) : (
+            <ThreadView key={current?.id ?? "none"} t={t} conversation={current} canReply={canReply} onBack={() => setView("list")} onShowDetails={() => setView("details")} onChanged={refresh} />
+          )}
         </section>
         <section className={`${card} ${view === "details" ? "flex" : "hidden xl:flex"} flex-col`} aria-label="Customer details">
-          <CustomerPanel key={current?.id ?? "none"} t={t} conversationId={current?.id ?? ""} canReply={canReply} onBack={() => setView("thread")} onChanged={refresh} />
+          {tab === "comments" ? (
+            <CommentPostPanel t={t} comment={selectedComment} />
+          ) : (
+            <CustomerPanel key={current?.id ?? "none"} t={t} conversationId={current?.id ?? ""} canReply={canReply} onBack={() => setView("thread")} onChanged={refresh} />
+          )}
         </section>
       </div>
     </div>
