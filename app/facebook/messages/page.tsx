@@ -9,6 +9,7 @@ import { hasOrgPermission } from "@/lib/permissions";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { graphGet, decryptToken } from "@/lib/meta-connection";
+import { redirect } from "next/navigation";
 
 export const dynamic="force-dynamic";
 type Participant={name?:string;id?:string};
@@ -19,6 +20,8 @@ export default async function Messages({searchParams}:{searchParams:Promise<{pag
  const org=session?.user?.organizationId;
  const userId=session?.user?.id;
  const allowed=org&&userId?await hasOrgPermission(userId,org,"facebook.messages.view"):false;
+ // One inbox: anyone who can use the Support inbox is sent there (old page stays for roles without it).
+ if(org&&userId&&await hasOrgPermission(userId,org,"support.inbox.view"))redirect("/support/inbox"+(page?"?account="+encodeURIComponent(page):""));
  if(!allowed)return <AppShell><PageHeader title="Facebook Messenger" description="Access permissions"/><div className="rounded-xl border border-amber-200 bg-white p-6 text-sm">Your workspace role does not include View Facebook Messages. Ask an administrator to grant facebook.messages.view under Team / Roles.</div></AppShell>;
  const canReply=await hasOrgPermission(userId!,org!,"facebook.messages.reply");
  const pages=await prisma.socialAccount.findMany({where:{organizationId:org!,platform:"FACEBOOK",status:"CONNECTED"},select:{id:true,name:true,externalAccountId:true,accessTokenCiphertext:true},orderBy:{name:"asc"}});

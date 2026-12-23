@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { soundEnabled, SUPPORT_BADGE_FLAG } from "@/lib/support/sound";
 
 type Latest = { id: string; contactName: string | null; contactWaId: string; body: string; accountId: string };
 
@@ -57,13 +58,17 @@ export default function WhatsAppUnreadBadge() {
         const count = Number(json.total ?? 0);
         setTotal(count);
 
-        const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
-        document.title = count > 0 ? "(" + (count > 99 ? "99+" : count) + ") " + base : base;
+        // The Support inbox badge owns the tab title and the chime when it is on the page.
+        const supportBadge = Boolean((window as unknown as Record<string, unknown>)[SUPPORT_BADGE_FLAG]);
+        if (!supportBadge) {
+          const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
+          document.title = count > 0 ? "(" + (count > 99 ? "99+" : count) + ") " + base : base;
+        }
 
         const latest = json.latest ?? null;
         const id = latest?.id ?? null;
-        if (lastId.current !== undefined && latest && id !== lastId.current) {
-          beep();
+        if (lastId.current !== undefined && latest && id !== lastId.current && !supportBadge) {
+          if (soundEnabled()) beep();
           window.dispatchEvent(new CustomEvent("whatsapp:new-message", { detail: latest }));
           if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
             const n = new Notification("WhatsApp: " + (latest.contactName ?? "+" + latest.contactWaId), {
@@ -72,7 +77,7 @@ export default function WhatsAppUnreadBadge() {
             });
             n.onclick = () => {
               window.focus();
-              window.location.href = "/whatsapp/inbox?account=" + latest.accountId;
+              window.location.href = "/support/inbox?account=" + latest.accountId;
             };
           }
         }
