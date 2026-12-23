@@ -10,7 +10,7 @@ export default async function Settings(){
  const session=await auth(),org=session?.user?.organizationId;
  const [setting,accounts]=org?await Promise.all([
   prisma.organizationSetting.findUnique({where:{organizationId:org}}),
-  prisma.socialAccount.findMany({where:{organizationId:org},select:{id:true,name:true,platform:true,status:true,tokenExpiresAt:true},orderBy:{name:"asc"}})
+  prisma.socialAccount.findMany({where:{organizationId:org,NOT:{platform:"WHATSAPP",status:"DISCONNECTED"}},select:{id:true,name:true,platform:true,status:true,tokenExpiresAt:true},orderBy:{name:"asc"}})
  ]):[null,[]];
  const operations=session?.user?.isSystemAdmin&&org?await Promise.all([
   prisma.automationJob.count({where:{organizationId:org,status:"PENDING"}}),

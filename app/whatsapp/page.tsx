@@ -5,6 +5,7 @@ import { Panel } from "@/components/ui/Panel";
 import StatusBadge from "@/components/ui/StatusBadge";
 import ConnectWhatsAppButton from "@/components/whatsapp/ConnectWhatsAppButton";
 import ManualNumberForm from "@/components/whatsapp/ManualNumberForm";
+import RemoveNumberButton from "@/components/whatsapp/RemoveNumberButton";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
@@ -32,8 +33,9 @@ export default async function Whatsapp() {
 
   const canConnect = await hasOrgPermission(userId!, org!, "whatsapp.numbers.manage");
   const numbers = await prisma.socialAccount.findMany({
-    where: { organizationId: org!, platform: "WHATSAPP" },
-    select: { id: true, name: true, username: true, status: true, metadata: true, updatedAt: true },
+    // DISCONNECTED = removed from the hub (see /api/whatsapp/remove).
+    where: { organizationId: org!, platform: "WHATSAPP", status: { not: "DISCONNECTED" } },
+    select: { id: true, name: true, username: true, status: true, metadata: true, updatedAt: true, _count: { select: { supportConversations: true } } },
     orderBy: { name: "asc" },
   });
 
@@ -96,7 +98,10 @@ export default async function Whatsapp() {
                         </StatusBadge>
                       </td>
                       <td className="px-5 py-4">
-                        <Link href={"/support/inbox?account=" + n.id} className="text-xs font-semibold text-blue-600">Open inbox</Link>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Link href={"/support/inbox?account=" + n.id} className="text-xs font-semibold text-blue-600">Open inbox</Link>
+                          {canConnect && <RemoveNumberButton accountId={n.id} name={n.name} phone={n.username} chats={n._count.supportConversations} />}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -65,7 +65,8 @@ const textOf = (m: any): string | null =>
 async function findAccount(phoneNumberId?: string) {
   if (!phoneNumberId) return null;
   return prisma.socialAccount.findFirst({
-    where: { platform: "WHATSAPP", externalAccountId: String(phoneNumberId) },
+    // A number removed from the hub is DISCONNECTED: ignore its messages.
+    where: { platform: "WHATSAPP", externalAccountId: String(phoneNumberId), status: { not: "DISCONNECTED" } },
     select: { id: true, organizationId: true },
   });
 }
@@ -104,6 +105,8 @@ async function saveMessage(
 
 async function handleWaChange(field: string, value: any) {
   const acc = await findAccount(value?.metadata?.phone_number_id);
+  // Unknown or removed number: drop chat events here so customer text never reaches the log line below.
+  if (!acc && ["messages", "smb_message_echoes", "history"].includes(field)) return;
 
   if (field === "messages" && acc) {
     const names = new Map<string, string>(
