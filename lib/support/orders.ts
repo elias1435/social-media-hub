@@ -84,6 +84,9 @@ export function deliveryChargeFor(profile: BusinessProfile | null, zone: Zone | 
 export type QuoteLine = { catalogItemId: string | null; name: string; unitPrice: number; quantity: number; lineTotal: number };
 export type Quote = { lines: QuoteLine[]; subtotal: number; deliveryCharge: number; total: number; missing: string[] };
 
+/** Items sold per square foot easily pass 1,000 (a 10×164 ft roll is 1,640), and a capped quantity would quote too low. */
+export const MAX_ORDER_QUANTITY = 100_000;
+
 /** Prices catalog items for an order. Unknown ids are reported in `missing`, never priced. */
 export async function quoteCatalogItems(
   scope: { organizationId: string; socialAccountId: string | null },
@@ -101,7 +104,7 @@ export async function quoteCatalogItems(
   const missing: string[] = [];
   for (const w of wanted) {
     const row = rows.find((r) => r.id === w.id);
-    const quantity = Math.max(1, Math.min(999, Math.floor(Number(w.quantity) || 1)));
+    const quantity = Math.max(1, Math.min(MAX_ORDER_QUANTITY, Math.floor(Number(w.quantity) || 1)));
     if (!row) {
       missing.push(w.id);
       continue;

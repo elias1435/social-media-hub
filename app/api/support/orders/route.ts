@@ -4,7 +4,7 @@ import { getSupportAccess, SUPPORT_PERMISSIONS } from "@/lib/support/permissions
 import { fail, forbidden } from "@/lib/support/http";
 import { loadAiConfig } from "@/lib/support/ai-config";
 import { orderWhere } from "@/lib/support/order-query";
-import { createOrder, deliveryChargeFor, normalizeBdPhone, ORDER_STATUSES, quoteCatalogItems, serializeOrder, totals, type QuoteLine, type Zone } from "@/lib/support/orders";
+import { createOrder, deliveryChargeFor, MAX_ORDER_QUANTITY, normalizeBdPhone, ORDER_STATUSES, quoteCatalogItems, serializeOrder, totals, type QuoteLine, type Zone } from "@/lib/support/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     if (typeof i?.catalogItemId === "string") continue;
     const name = typeof i?.name === "string" ? i.name.trim().slice(0, 190) : "";
     const unitPrice = Number(i?.unitPrice);
-    const quantity = Math.max(1, Math.min(999, Math.floor(Number(i?.quantity) || 1)));
+    const quantity = Math.max(1, Math.min(MAX_ORDER_QUANTITY, Math.floor(Number(i?.quantity) || 1)));
     if (!name || !Number.isFinite(unitPrice) || unitPrice < 0) return fail("Each manual item needs a name and a price");
     manual.push({ catalogItemId: null, name, unitPrice, quantity, lineTotal: Math.round(unitPrice * quantity * 100) / 100 });
   }
