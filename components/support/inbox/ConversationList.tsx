@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MessageCircle, MessageSquare, Search, ShoppingBag, MailWarning, Ticket, Wifi, WifiOff } from "lucide-react";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon, { channelLabel } from "./ChannelIcon";
@@ -61,6 +62,7 @@ export default function ConversationList({
   selectedId,
   onSelect,
   unrepliedCount,
+  commentsSlot,
 }: {
   t: (k: StringKey) => string;
   tab: Tab;
@@ -75,6 +77,8 @@ export default function ConversationList({
   selectedId: string;
   onSelect: (id: string) => void;
   unrepliedCount: number;
+  /** Comments tab content (list of Facebook comments), rendered in place of the placeholder. */
+  commentsSlot?: ReactNode;
 }) {
   const listTab = tab === "messages" || tab === "unreplied";
   return (
@@ -180,6 +184,8 @@ export default function ConversationList({
             )}
           </div>
         </>
+      ) : tab === "comments" && commentsSlot ? (
+        commentsSlot
       ) : tab === "comments" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center text-sm text-slate-600">
           <MessageSquare size={40} strokeWidth={1.5} className="text-slate-400" />

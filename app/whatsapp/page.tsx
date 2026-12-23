@@ -55,7 +55,7 @@ export default async function Whatsapp() {
         action={action}
       />
       <div className="mb-4 flex gap-3 text-sm">
-        <Link href="/whatsapp/inbox" className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700">Inbox</Link>
+        <Link href="/support/inbox" className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700">Inbox</Link>
         <Link href="/whatsapp/templates" className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700">Templates</Link>
       </div>
       <Panel>
@@ -96,7 +96,7 @@ export default async function Whatsapp() {
                         </StatusBadge>
                       </td>
                       <td className="px-5 py-4">
-                        <Link href={"/whatsapp/inbox?account=" + n.id} className="text-xs font-semibold text-blue-600">Open inbox</Link>
+                        <Link href={"/support/inbox?account=" + n.id} className="text-xs font-semibold text-blue-600">Open inbox</Link>
                       </td>
                     </tr>
                   );

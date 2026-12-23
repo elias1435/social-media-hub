@@ -8,17 +8,21 @@ import { translator } from "@/lib/support/strings";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupportInboxPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+export default async function SupportInboxPage({ searchParams }: { searchParams: Promise<{ c?: string; account?: string; tab?: string }> }) {
   const access = await getSupportAccess();
   if (!access) return <NoAccess title="Support Inbox" permission="support.inbox.view" />;
-  const [{ c }, accounts, prefs] = await Promise.all([searchParams, supportAccountOptions(access.organizationId), getUiPreferences()]);
+  const [{ c, account, tab }, accounts, prefs] = await Promise.all([searchParams, supportAccountOptions(access.organizationId), getUiPreferences()]);
   const t = translator(prefs.locale);
   const banners = [];
   if (accounts.some((a) => a.channel === "FACEBOOK")) banners.push({ id: "messenger-pending", text: t("messengerPending") });
   if (accounts.some((a) => a.channel === "INSTAGRAM")) banners.push({ id: "instagram-pending", text: t("instagramPending") });
   return (
     <AppShell>
-      <InboxClient accounts={accounts} canReply={access.canReply} initialLocale={prefs.locale} initialConversationId={typeof c === "string" ? c : ""} banners={banners} />
+      <InboxClient accounts={accounts} canReply={access.canReply} initialLocale={prefs.locale} initialConversationId={typeof c === "string" ? c : ""}
+        initialAccountId={typeof account === "string" ? account : ""}
+        initialTab={tab === "comments" || tab === "unreplied" ? tab : undefined}
+        banners={banners}
+      />
     </AppShell>
   );
 }

@@ -15,7 +15,7 @@ export default async function PageNavigation({ accountId, active="overview" }: {
   {label:"All Posts",permission:"facebook.posts.view",href:"/facebook/posts?page="+id,icon:FileText},
   {label:"Create Post",permission:"facebook.posts.create",href:"/facebook/create-post?page="+id,icon:FileText},
   {label:"Comments",permission:"facebook.comments.view",href:"/facebook/comments?page="+id,icon:MessageCircle},
-  {label:"Inbox",permission:"facebook.messages.view",href:"/facebook/messages?page="+id,icon:MessagesSquare},
+  {label:"Inbox",permission:"support.inbox.view",href:"/support/inbox?account="+id,icon:MessagesSquare},
   {label:"Analytics",permission:"analytics.view",href:"/analytics?page="+id,icon:BarChart3},
   {label:"Planner",permission:"facebook.posts.view",href:"/content-planner?page="+id,icon:CalendarDays},
   {label:"Activity",permission:"activity_logs.view",href:"/facebook/"+id+"/activity",icon:ScrollText},

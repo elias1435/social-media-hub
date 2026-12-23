@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
 import WhatsappInboxClient from "./WhatsappInboxClient";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export default async function WhatsappInbox({ searchParams }: { searchParams: Pr
   const org = session?.user?.organizationId;
   const userId = session?.user?.id;
   const allowed = org && userId ? await hasOrgPermission(userId, org, "whatsapp.messages.view") : false;
+  // One inbox: anyone who can use the Support inbox is sent there (old page stays for roles without it).
+  if (org && userId && (await hasOrgPermission(userId, org, "support.inbox.view"))) redirect("/support/inbox" + (account ? "?account=" + encodeURIComponent(account) : ""));
 
   if (!allowed) {
     return (
