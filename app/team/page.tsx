@@ -16,7 +16,7 @@ export default async function TeamPage() {
 
   if (!session.user.isSystemAdmin) {
     return (
-      <AppShell><div className="p-6">
+      <AppShell><div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-600">
           You do not have permission to manage users.
         </div>
@@ -68,9 +68,9 @@ export default async function TeamPage() {
     ]);
 
   return (
-    <AppShell><div className="space-y-6 p-6">
+    <AppShell><div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
           Team / Users
         </h1>
 
