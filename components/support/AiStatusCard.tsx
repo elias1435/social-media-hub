@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Bot } from "lucide-react";
 import ChannelIcon from "@/components/support/inbox/ChannelIcon";
 import { AI_TEXT } from "@/lib/support/ai-strings";
+import { useEnableAiConfirm } from "@/components/support/EnableAiDialog";
 
 type Summary = {
   providerReady: boolean;
@@ -23,6 +24,7 @@ export default function AiStatusCard({ canConfigure }: { canConfigure: boolean }
   const router = useRouter();
   const [data, setData] = useState<Summary | null>(null);
   const [busy, setBusy] = useState("");
+  const { confirm: confirmEnable, dialog } = useEnableAiConfirm();
 
   async function load() {
     const res = await fetch("/api/support/ai-settings?summary=1", { cache: "no-store" });
@@ -44,7 +46,7 @@ export default function AiStatusCard({ canConfigure }: { canConfigure: boolean }
       router.push("/support/settings?tab=ai");
       return;
     }
-    if (mode === "ON" && !window.confirm(AI_TEXT.confirmOn)) return;
+    if (mode === "ON" && current === "OFF" && !(await confirmEnable(scope))) return;
     setBusy(scope);
     const res = await fetch("/api/support/ai-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, mode }) });
     setBusy("");
@@ -57,6 +59,7 @@ export default function AiStatusCard({ canConfigure }: { canConfigure: boolean }
   const rows = [{ id: "org", name: AI_TEXT.scopeOrg, platform: "", own: true, mode: data.org.mode, activeNow: data.org.activeNow }, ...data.accounts];
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {dialog}
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-bold"><Bot size={18} className="text-[var(--accent-600)]" /> AI auto-replies</h2>
         {canConfigure && <Link href="/support/settings?tab=ai" className="text-xs font-semibold text-[var(--accent-700)] hover:underline">AI behaviour</Link>}

@@ -20,7 +20,11 @@ export type PipelineInput = {
   history: Pick<SupportMessage, "direction" | "body" | "type">[];
   /** The customer's unanswered messages (merged into one turn), oldest first. */
   pending: Pick<SupportMessage, "body" | "type" | "attachments">[];
+  /** Test Arena only: photos uploaded in the sandbox, passed in memory (never stored). */
+  inlineImages?: InlineImage[];
 };
+
+export type InlineImage = { mime: string; data: string };
 
 export type PipelineResult =
   | { kind: "reply"; text: string; images: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null }
@@ -34,14 +38,14 @@ function attachmentsOf(m: Pick<SupportMessage, "attachments">): SupportAttachmen
 }
 
 /** Vision step: does a customer photo match a catalog item? (brief §4.2 unknown-image rule) */
-async function recognizeImages(input: PipelineInput, images: SupportAttachment[]): Promise<{ matched: string[]; unknown: string[] } | null> {
+async function recognizeImages(input: PipelineInput, images: Array<SupportAttachment | InlineImage>): Promise<{ matched: string[]; unknown: string[] } | null> {
   const chain = await resolveCandidates("vision", input.scope.organizationId, input.scope.socialAccountId);
   if (!chain.length) return null;
   const items = await prisma.catalogItem.findMany({ where: catalogScope(input.scope), select: { id: true, name: true }, orderBy: { sortOrder: "asc" }, take: 80 });
   const matched: string[] = [];
   const unknown: string[] = [];
   for (const att of images.slice(0, 2)) {
-    const bytes = await fetchAttachmentBytes(input.scope.socialAccountId, att);
+    const bytes = "data" in att ? att : await fetchAttachmentBytes(input.scope.socialAccountId, att);
     if (!bytes) {
       unknown.push("a photo that could not be opened");
       continue;
@@ -93,7 +97,7 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
 
   // Describe non-text content for the model.
   const notes: string[] = [];
-  const images: SupportAttachment[] = [];
+  const images: Array<SupportAttachment | InlineImage> = [...(input.inlineImages ?? [])];
   for (const m of input.pending) {
     for (const a of attachmentsOf(m)) {
       if (a.kind === "image") images.push(a);

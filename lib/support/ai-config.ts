@@ -29,6 +29,8 @@ export const DEFAULT_AI_SETTINGS = {
   productTemplate: null,
   orderChangeWindowHours: 2,
   monthlyCostCapUsd: null,
+  onlyNewCustomers: true,
+  newCustomersSince: null,
 } satisfies Partial<AiSettings>;
 
 export type EffectiveAiSettings = Omit<AiSettings, "id" | "organizationId" | "socialAccountId" | "createdAt" | "updatedAt"> & {
@@ -113,7 +115,8 @@ export type IneligibleReason =
   | "WINDOW_CLOSED"
   | "COST_CAP"
   | "NO_PROVIDER"
-  | "CHANNEL_UNSUPPORTED";
+  | "CHANNEL_UNSUPPORTED"
+  | "EXISTING_CUSTOMER";
 
 /**
  * Decides whether the AI may reply on this conversation now (spec §5.2 step 1). Auto-resumes a human takeover
@@ -124,6 +127,16 @@ export async function checkAiEligibility(conv: SupportConversation, cfg: AiConfi
   if (cfg.settings.mode === "OFF") return { ok: false, reason: "MODE_OFF" };
   if (!isModeActive(cfg.settings, cfg.timezone, now)) return { ok: false, reason: "OUTSIDE_SCHEDULE" };
   if (!conv.aiEnabled) return { ok: false, reason: "CONVERSATION_OFF" };
+  if (cfg.settings.onlyNewCustomers && !conv.aiAllowedExistingAt) {
+    // Customers who wrote before the AI was first turned on stay with the team (Tuvia, 2026-12-23).
+    const since = cfg.settings.newCustomersSince;
+    const first = await prisma.supportMessage.findFirst({ where: { conversationId: conv.id }, orderBy: { timestamp: "asc" }, select: { timestamp: true } });
+    if (!since || !first || first.timestamp < since) {
+      await prisma.supportConversation.update({ where: { id: conv.id }, data: { aiEnabled: false } });
+      conv.aiEnabled = false;
+      return { ok: false, reason: "EXISTING_CUSTOMER" };
+    }
+  }
   if (conv.aiPausedReason) {
     const hours = cfg.settings.humanTakeoverResumeHours;
     const resumable = conv.aiPausedReason === "HUMAN_TAKEOVER" && hours && conv.aiPausedAt && conv.aiPausedAt.getTime() + hours * 3600_000 <= now.getTime();

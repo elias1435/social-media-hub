@@ -23,7 +23,13 @@ function toMessages(messages: AiMessage[]) {
         content:
           typeof m.content === "string"
             ? m.content
-            : m.content.map((p) => (p.type === "text" ? { type: "text", text: p.text } : { type: "image", source: { type: "base64", media_type: p.mime, data: p.data } })),
+            : m.content.map((p) =>
+                p.type === "text"
+                  ? { type: "text", text: p.text }
+                  : p.type === "document"
+                    ? { type: "document", source: { type: "base64", media_type: p.mime, data: p.data } }
+                    : { type: "image", source: { type: "base64", media_type: p.mime, data: p.data } },
+              ),
       });
     } else if (m.role === "assistant") {
       // Replay Claude's own content blocks unchanged (thinking blocks must be passed back as received).

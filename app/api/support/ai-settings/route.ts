@@ -27,6 +27,8 @@ function view(row: Record<string, unknown> | null) {
     productTemplate: r.productTemplate ?? "",
     orderChangeWindowHours: r.orderChangeWindowHours,
     monthlyCostCapUsd: r.monthlyCostCapUsd == null ? null : Number(r.monthlyCostCapUsd),
+    onlyNewCustomers: r.onlyNewCustomers !== false,
+    newCustomersSince: r.newCustomersSince ?? null,
   };
 }
 
@@ -117,6 +119,10 @@ export async function PUT(req: NextRequest) {
     if (typeof b.alwaysMentionDelivery !== "boolean") return fail("Invalid switch");
     data.alwaysMentionDelivery = b.alwaysMentionDelivery;
   }
+  if ("onlyNewCustomers" in b) {
+    if (typeof b.onlyNewCustomers !== "boolean") return fail("Invalid switch");
+    data.onlyNewCustomers = b.onlyNewCustomers;
+  }
   if ("monthlyCostCapUsd" in b) {
     const v = moneyOrNull(b.monthlyCostCapUsd);
     if (v === false) return fail("Cost cap must be a positive number");
@@ -139,6 +145,8 @@ export async function PUT(req: NextRequest) {
       data: { ...(copy as object), schedule: (copy as { schedule?: unknown }).schedule ?? Prisma.DbNull, ...(data as object), organizationId: access.organizationId, socialAccountId: scope.socialAccountId } as Prisma.AiSettingsUncheckedCreateInput,
     });
   }
+  // The first time AI is turned on, everyone who wrote before now counts as an existing customer.
+  if (saved.mode !== "OFF" && !saved.newCustomersSince) saved = await prisma.aiSettings.update({ where: { id: saved.id }, data: { newCustomersSince: new Date() } });
   await prisma.activityLog
     .create({ data: { organizationId: access.organizationId, actorUserId: access.userId, action: "mode" in b ? "SUPPORT_AI_MODE_CHANGED" : "SUPPORT_AI_SETTINGS_UPDATED", entityType: "AiSettings", entityId: saved.id, details: { scope: scope.socialAccountId ?? "org", fields: Object.keys(data), mode: saved.mode } } })
     .catch(() => null);

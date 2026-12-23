@@ -65,6 +65,8 @@ model Organization {
   businessProfiles BusinessProfile[]
   catalogItems  CatalogItem[]
   aiUsage       AiUsage[]
+  knowledgeSuggestions KnowledgeSuggestion[]
+  trainerMessages TrainerMessage[]
 }
 
 model User {
@@ -86,6 +88,7 @@ model User {
   supportAssigned SupportConversation[] @relation("SupportAssignee")
   supportNotes SupportNote[]
   supportMessagesSent SupportMessage[] @relation("SupportMessageSender")
+  tourStates UserTourState[]
 }
 
 model Membership {
@@ -403,6 +406,8 @@ model SupportConversation {
   lastOutboundAt       DateTime?
   windowExpiresAt      DateTime?
   aiEnabled            Boolean           @default(true)
+  // Phase 3: staff turned the AI on for this existing customer by hand (bypasses "only new customers").
+  aiAllowedExistingAt  DateTime?
   aiPausedReason       String?
   aiPausedAt           DateTime?
   aiResumeAt           DateTime?
@@ -575,6 +580,9 @@ model AiSettings {
   productTemplate          String?  @db.Text
   orderChangeWindowHours   Int      @default(2)
   monthlyCostCapUsd        Decimal? @db.Decimal(10, 2)
+  // Phase 3: AI answers only customers whose first message came after newCustomersSince (set when AI is first turned on).
+  onlyNewCustomers         Boolean  @default(true)
+  newCustomersSince        DateTime?
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
@@ -603,6 +611,8 @@ model BusinessProfile {
   tone                  String?
   faq                   String?  @db.Text
   customInstructions    String?  @db.Text
+  // Phase 3: approved examples of how the team replies, JSON [{ customer, reply }], used as style guidance only.
+  styleExamples         String?  @db.Text
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
@@ -657,4 +667,56 @@ model AiUsage {
 
   @@index([organizationId, createdAt])
   @@index([conversationId])
+}
+
+// ---------------------------------------------------------------- Support Suite Phase 3 (AI Setup / Test Arena)
+
+// Facts and reply-style examples the AI proposes (from past chats or the trainer); applied only after approval.
+model KnowledgeSuggestion {
+  id                   String    @id @default(cuid())
+  organizationId       String
+  socialAccountId      String?
+  kind                 String // FAQ | PROFILE | STYLE
+  field                String? // PROFILE: BusinessProfile field name
+  question             String?   @db.Text // FAQ question, STYLE customer message
+  value                String    @db.Text // FAQ answer, PROFILE value, STYLE team reply
+  source               String    @default("PAST_CHATS") // PAST_CHATS | TRAINER | FILE
+  sourceConversationId String?
+  status               String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedById         String?
+  reviewedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+}
+
+// The owner's setup chat with the "AI Assistant" trainer, per organization or page/number.
+model TrainerMessage {
+  id              String   @id @default(cuid())
+  organizationId  String
+  socialAccountId String?
+  role            String // owner | assistant
+  body            String   @db.Text
+  createdAt       DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, socialAccountId, createdAt])
+}
+
+// First-visit page tours: which ones a user finished, and whether they turned all guides off.
+model UserTourState {
+  userId       String
+  tourKey      String
+  completedAt  DateTime?
+  dismissedAll Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tourKey])
 }
