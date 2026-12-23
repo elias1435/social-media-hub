@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { BarChart3, CalendarDays, ScrollText, FileText, LayoutDashboard, MessagesSquare, PenSquare, Settings, Stethoscope } from "lucide-react";
+import { BarChart3, CalendarDays, ScrollText, FileText, Inbox, LayoutDashboard, MessagesSquare, PenSquare, Settings, Stethoscope } from "lucide-react";
 type Item = { label:string; href:string; icon:typeof LayoutDashboard; permission:string };
 export default async function PageNavigation({ accountId, active="overview" }: {accountId:string;active?:string}) {
  const session=await auth();
@@ -15,6 +15,7 @@ export default async function PageNavigation({ accountId, active="overview" }: {
   {label:"All Posts",permission:"facebook.posts.view",href:"/facebook/posts?page="+id,icon:FileText},
   {label:"Create Post",permission:"facebook.posts.create",href:"/facebook/create-post?page="+id,icon:PenSquare},
   {label:"Comments",permission:"facebook.comments.view",href:"/facebook/comments?page="+id,icon:MessagesSquare},
+  {label:"Inbox",permission:"support.inbox.view",href:"/support/inbox?account="+id,icon:Inbox},
   {label:"Analytics",permission:"analytics.view",href:"/analytics?page="+id,icon:BarChart3},
   {label:"Planner",permission:"facebook.posts.view",href:"/content-planner?page="+id,icon:CalendarDays},
   {label:"Activity",permission:"activity_logs.view",href:"/facebook/"+id+"/activity",icon:ScrollText},
