@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { monthlySpendUsd } from "@/lib/ai/usage";
 import { resolveCandidates } from "@/lib/ai/router";
 import { isWindowOpen } from "@/lib/support/window";
+import { wroteBefore } from "@/lib/support/existing-customer";
 
 export const AI_MODES = ["OFF", "ON", "SCHEDULE"] as const;
 export type AiMode = (typeof AI_MODES)[number];
@@ -116,7 +117,8 @@ export type IneligibleReason =
   | "COST_CAP"
   | "NO_PROVIDER"
   | "CHANNEL_UNSUPPORTED"
-  | "EXISTING_CUSTOMER";
+  | "EXISTING_CUSTOMER"
+  | "CUSTOMER_UNVERIFIED";
 
 /**
  * Decides whether the AI may reply on this conversation now (spec §5.2 step 1). Auto-resumes a human takeover
@@ -135,6 +137,19 @@ export async function checkAiEligibility(conv: SupportConversation, cfg: AiConfi
       await prisma.supportConversation.update({ where: { id: conv.id }, data: { aiEnabled: false } });
       conv.aiEnabled = false;
       return { ok: false, reason: "EXISTING_CUSTOMER" };
+    }
+    // History may never have been imported: also look in the old WhatsApp inbox / ask Meta, once per chat.
+    if (!conv.customerCheckedAt) {
+      const seen = await wroteBefore(conv, since);
+      if (seen === "EXISTING") {
+        await prisma.supportConversation.update({ where: { id: conv.id }, data: { aiEnabled: false } });
+        conv.aiEnabled = false;
+        return { ok: false, reason: "EXISTING_CUSTOMER" };
+      }
+      if (seen === "UNKNOWN") return { ok: false, reason: "CUSTOMER_UNVERIFIED" };
+      const checkedAt = new Date();
+      await prisma.supportConversation.update({ where: { id: conv.id }, data: { customerCheckedAt: checkedAt } });
+      conv.customerCheckedAt = checkedAt;
     }
   }
   if (conv.aiPausedReason) {

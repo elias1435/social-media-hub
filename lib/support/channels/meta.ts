@@ -144,6 +144,38 @@ export async function listRecentConversations(pageId: string, token: string, pla
   return out;
 }
 
+/**
+ * One page of recent conversations for the chunked import. `after` is Meta's paging cursor (no token inside),
+ * returned only when there is a next page.
+ */
+export async function listConversationsPage(pageId: string, token: string, platform: "messenger" | "instagram", after?: string, limit = 8) {
+  const params: Record<string, string> = {
+    platform,
+    fields: "id,updated_time,participants,messages.limit(50){id,message,created_time,from,attachments{mime_type,name,file_url,image_data,video_data}}",
+    limit: String(limit),
+  };
+  if (after) params.after = after;
+  const page = await graphGet<{ data?: GraphConversation[]; paging?: { next?: string; cursors?: { after?: string } } }>("/" + encodeURIComponent(pageId) + "/conversations", token, params);
+  return { data: page.data || [], after: page.paging?.next ? page.paging.cursors?.after ?? null : null };
+}
+
+/** Oldest message time Meta returns for the Page's conversation with this person (null when there is none). */
+export async function oldestMessageWithUser(pageId: string, token: string, platform: "messenger" | "instagram", userId: string): Promise<Date | null> {
+  const page = await graphGet<{ data?: Array<{ messages?: { data?: Array<{ created_time?: string }>; paging?: { next?: string } } }> }>(
+    "/" + encodeURIComponent(pageId) + "/conversations",
+    token,
+    { platform, user_id: userId, fields: "messages.limit(100){created_time}" },
+  );
+  let oldest: Date | null = null;
+  for (const c of page.data ?? []) {
+    for (const m of c.messages?.data ?? []) {
+      const t = m.created_time ? new Date(m.created_time) : null;
+      if (t && !Number.isNaN(t.getTime()) && (!oldest || t < oldest)) oldest = t;
+    }
+  }
+  return oldest;
+}
+
 /** Hosts we allow the media proxy to fetch Meta CDN URLs from (prevents SSRF through stored URLs). */
 export function isMetaCdnUrl(raw: string): boolean {
   try {

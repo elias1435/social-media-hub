@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Bookmark, Bot, Clock, FileText, ImageOff, Info, Paperclip, Send, Smile, X } from "lucide-react";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon from "./ChannelIcon";
+import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 import { EmptyState } from "./ConversationList";
 import { usePolling } from "../usePolling";
 import { displayName, type Conversation, type Message } from "./types";
@@ -25,18 +26,18 @@ function fmtLeft(ms: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function MediaImage({ src, alt, unavailable }: { src: string; alt: string; unavailable: string }) {
+function MediaImage({ src, alt, unavailable, openLabel, onOpen }: { src: string; alt: string; unavailable: string; openLabel: string; onOpen: (src: string) => void }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <p className="mb-1.5 flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-500"><ImageOff size={15} /> {unavailable}</p>;
   return (
-    <a href={src} target="_blank" rel="noopener noreferrer" className="mb-1.5 block">
+    <button type="button" onClick={() => onOpen(src)} aria-label={openLabel} className="mb-1.5 block cursor-zoom-in rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-600)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- streamed through our auth-checked media proxy */}
       <img src={src} alt={alt} loading="lazy" className="max-h-64 rounded-lg bg-slate-100 object-contain" onError={() => setFailed(true)} />
-    </a>
+    </button>
   );
 }
 
-function Bubble({ m, t, quoted }: { m: Message; t: (k: StringKey) => string; quoted?: Message }) {
+function Bubble({ m, t, quoted, onOpenImage }: { m: Message; t: (k: StringKey) => string; quoted?: Message; onOpenImage: (src: string) => void }) {
   const inbound = m.direction === "IN";
   const who =
     m.senderType === "AI" ? t("fromAi") : m.senderType === "STAFF" ? m.senderName || "Staff" : m.senderType === "PHONE" ? t("fromPhone") : m.senderType === "SYSTEM" ? t("fromSystem") : null;
@@ -53,7 +54,7 @@ function Bubble({ m, t, quoted }: { m: Message; t: (k: StringKey) => string; quo
           const src = `/api/support/media/${m.id}/${a.index}`;
           if (a.kind === "image" || a.kind === "sticker")
             return (
-              <MediaImage key={a.index} src={src} alt={a.name || "image"} unavailable={t("mediaUnavailable")} />
+              <MediaImage key={a.index} src={src} alt={a.name || "image"} unavailable={t("mediaUnavailable")} openLabel={t("openImage")} onOpen={onOpenImage} />
             );
           if (a.kind === "audio") return <audio key={a.index} controls preload="none" src={src} className="mb-1.5 max-w-full" />;
           if (a.kind === "video") return <video key={a.index} controls preload="none" src={src} className="mb-1.5 max-h-64 max-w-full rounded-lg" />;
@@ -95,6 +96,12 @@ export default function ThreadView({
 }) {
   const id = conversation?.id ?? "";
   const [messages, setMessages] = useState<Message[]>([]);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const images = useMemo<LightboxImage[]>(
+    () => messages.flatMap((m) => m.attachments.filter((a) => a.kind === "image" || a.kind === "sticker").map((a) => ({ src: `/api/support/media/${m.id}/${a.index}`, alt: a.name || "image" }))),
+    [messages],
+  );
+  const openImage = useCallback((src: string) => setLightbox(Math.max(0, images.findIndex((i) => i.src === src))), [images]);
   const [hasMore, setHasMore] = useState(false);
   const [meta, setMeta] = useState<{ lastInboundAt: string | null; aiEnabled: boolean; aiPausedReason: string | null; aiTyping: boolean } | null>(null);
   const [text, setText] = useState("");
@@ -262,6 +269,7 @@ export default function ThreadView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {lightbox !== null && images[lightbox] && <ImageLightbox images={images} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} t={t} />}
       <div className="flex items-center gap-3 border-b border-slate-100 p-3 sm:p-4">
         <button type="button" onClick={onBack} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label={t("back")}>
           <ArrowLeft size={18} />
@@ -309,7 +317,7 @@ export default function ThreadView({
           </button>
         )}
         {messages.map((m) => (
-          <Bubble key={m.id} m={m} t={t} quoted={m.replyToExternalId ? byExternal.get(m.replyToExternalId) : undefined} />
+          <Bubble key={m.id} m={m} t={t} quoted={m.replyToExternalId ? byExternal.get(m.replyToExternalId) : undefined} onOpenImage={openImage} />
         ))}
         {meta?.aiTyping && <p className="text-xs italic text-violet-600">{t("aiTyping")}</p>}
       </div>

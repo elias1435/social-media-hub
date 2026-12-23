@@ -71,6 +71,7 @@ export default function SupportSettingsClient({
   const [tags, setTags] = useState(initialTags);
   const [replies, setReplies] = useState(initialReplies);
   const [importing, setImporting] = useState("");
+  const [importProgress, setImportProgress] = useState("");
 
   async function saveVisibility(next: "ASSIGNED" | "ALL") {
     const res = await fetch("/api/support/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ inboxVisibility: next }) });
@@ -79,13 +80,44 @@ export default function SupportSettingsClient({
     toast.success("Inbox visibility saved");
   }
 
+  // The server imports in ~20-second chunks; keep calling with the cursor until it is done.
   async function runImport(a: Account) {
     setImporting(a.value);
-    const res = await fetch("/api/support/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: a.accountId, channel: a.channel }) });
-    const json = await res.json().catch(() => ({}));
-    setImporting("");
-    if (!res.ok) return toast.error(json.error || "Import failed");
-    toast.success(`Imported ${json.result.messages} new messages in ${json.result.conversations} conversations` + (json.result.notesCopied ? `, ${json.result.notesCopied} notes copied` : ""));
+    setImportProgress("");
+    const total = { messages: 0, conversations: 0, notesCopied: 0, skipped: 0 };
+    let cursor: string | null = null;
+    let calls = 0;
+    try {
+      do {
+        const res: Response = await fetch("/api/support/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: a.accountId, channel: a.channel, cursor }) });
+        const json: { error?: string; cursor?: string | null; scanned?: number; result: { messages: number; conversations: number; notesCopied: number; skipped?: number } } | null = await res.json().catch(() => null);
+        if (!res.ok || !json) {
+          const why = json?.error || (res.status === 504 || res.status === 502 || !json ? "The server stopped answering (status " + res.status + "). Press the button again; messages already imported are skipped." : "Import failed");
+          toast.error(why, { duration: 15000 });
+          return;
+        }
+        total.messages += json.result.messages;
+        total.conversations += json.result.conversations;
+        total.notesCopied += json.result.notesCopied;
+        total.skipped += json.result.skipped ?? 0;
+        cursor = json.cursor ?? null;
+        calls++;
+        setImportProgress(`${json.scanned ?? 0} checked, ${total.messages} new`);
+      } while (cursor && calls < 200);
+      toast.success(
+        `Imported ${total.messages} new messages` +
+          (a.channel === "WHATSAPP" ? "" : ` from ${total.conversations} conversations`) +
+          (total.notesCopied ? `, ${total.notesCopied} notes copied` : "") +
+          (total.skipped ? `, ${total.skipped} could not be read` : "") +
+          (total.messages === 0 ? ". Everything was already imported." : ""),
+        { duration: 10000 },
+      );
+    } catch {
+      toast.error("The connection dropped during the import. Press the button again; messages already imported are skipped.", { duration: 15000 });
+    } finally {
+      setImporting("");
+      setImportProgress("");
+    }
   }
 
   async function deleteTag(id: string) {
@@ -126,7 +158,7 @@ export default function SupportSettingsClient({
                 </div>
                 {a.channel === "FACEBOOK" && <PageStatus accountId={a.accountId} />}
                 <button type="button" disabled={importing !== ""} onClick={() => void runImport(a)} className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-600)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
-                  <Download size={13} /> {importing === a.value ? "Importing…" : a.channel === "WHATSAPP" ? "Copy WhatsApp history" : "Import recent chats"}
+                  <Download size={13} /> {importing === a.value ? "Importing…" + (importProgress ? " " + importProgress : "") : a.channel === "WHATSAPP" ? "Copy WhatsApp history" : "Import recent chats"}
                 </button>
               </div>
             ))}
