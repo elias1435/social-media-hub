@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  Bot,
   Camera,
   CalendarDays,
   Cpu,
@@ -51,6 +52,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Overview", href: "/support", icon: LayoutGrid, permission: "support.inbox.view" },
       { label: "Catalog", href: "/support/catalog", icon: Package, permission: "support.ai.configure" },
+      { label: "AI Setup", href: "/support/ai-setup", icon: Bot, permission: "support.ai.configure" },
       { label: "Support settings", href: "/support/settings", icon: SlidersHorizontal, permission: "support.ai.configure" },
     ],
   },

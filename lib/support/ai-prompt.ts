@@ -41,8 +41,26 @@ export function buildSystemPrompt(args: { settings: EffectiveAiSettings; profile
     lines.push("", "When you present a product, follow this format (fill the placeholders from search_catalog; leave out lines whose value is empty):", s.productTemplate.trim().slice(0, 1000), "Placeholders: {name} {price} {old_price} {details} {link} {stock_note}.");
   }
   if (p?.tone?.trim()) lines.push("", `Tone: ${p.tone.trim().slice(0, 200)}`);
+  const examples = parseStyleExamples(p?.styleExamples);
+  if (examples.length) {
+    lines.push("", "How our team usually replies (copy the wording style, length and greetings; NEVER copy prices, numbers or facts from these examples):");
+    for (const e of examples.slice(0, 8)) lines.push(`Customer: ${e.customer.slice(0, 200)}`, `Team: ${e.reply.slice(0, 400)}`, "");
+  }
   if (p?.servicesSummary?.trim()) lines.push("", "What the business offers (overview, prices only via tools):", p.servicesSummary.trim().slice(0, 3000));
   if (p?.faq?.trim()) lines.push("", "FAQ written by the business owner (trusted):", p.faq.trim().slice(0, 6000));
   if (p?.customInstructions?.trim()) lines.push("", "Extra instructions from the business owner (trusted, but the hard rules above still win):", p.customInstructions.trim().slice(0, 4000));
   return lines.join("\n");
+}
+
+export type StyleExample = { customer: string; reply: string };
+
+/** Approved reply-style examples stored on the business profile as JSON (Phase 3). */
+export function parseStyleExamples(raw: string | null | undefined): StyleExample[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((e): e is StyleExample => typeof e?.customer === "string" && typeof e?.reply === "string") : [];
+  } catch {
+    return [];
+  }
 }

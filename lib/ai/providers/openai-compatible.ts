@@ -18,7 +18,13 @@ function toMessages(system: string, messages: AiMessage[]) {
         content:
           typeof m.content === "string"
             ? m.content
-            : m.content.map((p) => (p.type === "text" ? { type: "text", text: p.text } : { type: "image_url", image_url: { url: `data:${p.mime};base64,${p.data}` } })),
+            : m.content.map((p) =>
+                p.type === "text"
+                  ? { type: "text", text: p.text }
+                  : p.type === "document"
+                    ? { type: "file", file: { filename: p.name, file_data: `data:${p.mime};base64,${p.data}` } }
+                    : { type: "image_url", image_url: { url: `data:${p.mime};base64,${p.data}` } },
+              ),
       });
     } else if (m.role === "assistant") {
       const msg: any = { role: "assistant", content: m.text ?? "" };

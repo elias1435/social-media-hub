@@ -16,7 +16,11 @@ export type AiJsonSchema = {
 
 export type AiToolDef = { name: string; description: string; parameters: AiJsonSchema };
 
-export type AiContentPart = { type: "text"; text: string } | { type: "image"; mime: string; data: string /* base64 */ };
+export type AiContentPart =
+  | { type: "text"; text: string }
+  | { type: "image"; mime: string; data: string /* base64 */ }
+  /** A PDF the owner attached in the trainer (Phase 3). */
+  | { type: "document"; mime: "application/pdf"; data: string /* base64 */; name: string };
 
 export type AiToolCall = { id: string; name: string; args: Record<string, unknown> };
 

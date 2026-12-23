@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { CircleCheck, Circle, Inbox, MailWarning, MessageCircle, Settings2 } from "lucide-react";
+import { Bot, CircleCheck, Circle, Inbox, MailWarning, MessageCircle, Settings2 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import NoAccess from "@/components/support/NoAccess";
 import ChannelIcon from "@/components/support/inbox/ChannelIcon";
 import AiStatusCard from "@/components/support/AiStatusCard";
+import Tour from "@/components/support/Tour";
 import { prisma } from "@/lib/prisma";
 import { getSupportAccess, visibleConversationWhere } from "@/lib/support/permissions";
 import { supportAccountOptions } from "@/lib/support/accounts";
@@ -39,10 +40,11 @@ export default async function SupportDashboard() {
     { label: "Unread", value: unread, icon: MessageCircle },
     { label: "Messages in / out (24h)", value: inbound24h + " / " + outbound24h, icon: MessageCircle },
   ];
-  const [catalogCount, profileCount, aiOnCount] = await Promise.all([
+  const [catalogCount, profileCount, aiOnCount, arenaTested] = await Promise.all([
     prisma.catalogItem.count({ where: { organizationId: access.organizationId, active: true } }),
     prisma.businessProfile.count({ where: { organizationId: access.organizationId } }),
     prisma.aiSettings.count({ where: { organizationId: access.organizationId, mode: { not: "OFF" } } }),
+    prisma.activityLog.count({ where: { organizationId: access.organizationId, action: "SUPPORT_ARENA_TESTED" } }),
   ]);
   const steps = [
     { label: "Connect a channel", done: accounts.length > 0, href: "/connected-accounts" },
@@ -50,7 +52,8 @@ export default async function SupportDashboard() {
     { label: "Import recent conversations", done: perChannel.length > 0, href: "/support/settings" },
     { label: "Add services/products to the catalog", done: catalogCount > 0, href: "/support/catalog" },
     { label: "Fill in the business profile", done: profileCount > 0, href: "/support/settings?tab=business" },
-    { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/settings?tab=ai" },
+    { label: "Test the AI in AI Setup", done: arenaTested > 0, href: "/support/ai-setup" },
+    { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/ai-setup" },
   ];
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
   return (
@@ -60,10 +63,18 @@ export default async function SupportDashboard() {
         description="Customer conversations from Facebook, Instagram and WhatsApp in one place."
         action={
           <div className="flex gap-2">
+            {access.canConfigure && <Link href="/support/ai-setup" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><Bot size={16} /> AI Setup</Link>}
             {access.canConfigure && <Link href="/support/settings" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><Settings2 size={16} /> Settings</Link>}
-            <Link href="/support/inbox" className="flex items-center gap-2 rounded-lg bg-[var(--accent-600)] px-4 py-2 text-sm font-semibold text-white"><Inbox size={16} /> Open inbox</Link>
+            <Link href="/support/inbox" data-tour="open-inbox" className="flex items-center gap-2 rounded-lg bg-[var(--accent-600)] px-4 py-2 text-sm font-semibold text-white"><Inbox size={16} /> Open inbox</Link>
           </div>
         }
+      />
+      <Tour
+        tourKey="support-overview"
+        steps={[
+          { selector: "[data-tour='setup']", title: "Your setup checklist", body: "Follow these steps from top to bottom. Each open step links to the page where you finish it." },
+          { selector: "[data-tour='open-inbox']", title: "One inbox", body: "Messenger, Instagram and WhatsApp chats and Facebook comments are all answered from the Inbox." },
+        ]}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon }) => (
@@ -75,7 +86,7 @@ export default async function SupportDashboard() {
         ))}
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section data-tour="setup" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-bold">Setup progress</h2>
             <span className="text-sm font-semibold text-[var(--accent-600)]">{pct}%</span>

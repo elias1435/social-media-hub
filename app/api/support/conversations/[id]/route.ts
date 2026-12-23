@@ -76,7 +76,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/support/co
     if (typeof body.aiEnabled !== "boolean") return fail("Invalid AI switch");
     data.aiEnabled = body.aiEnabled;
     // Re-enabling from the inbox clears any pause (human takeover, reply limit…).
-    if (body.aiEnabled) Object.assign(data, { aiPausedReason: null, aiPausedAt: null, aiResumeAt: null });
+    if (body.aiEnabled) Object.assign(data, { aiPausedReason: null, aiPausedAt: null, aiResumeAt: null, aiAllowedExistingAt: new Date() });
   }
   for (const field of ["contactName", "contactPhone", "contactAddress"] as const) {
     if (field in body) {

@@ -497,3 +497,12 @@ Brought forward from Phase 5 at Tuvia's request:
 - `/facebook/messages` and `/whatsapp/inbox` redirect to `/support/inbox?account=<id>` for anyone with `support.inbox.view`; roles without it keep the old pages. `/whatsapp` (numbers) and `/whatsapp/templates` stay.
 - Comments tab: Facebook comments are read live from the Graph API (`GET /api/support/comments`, needs `support.inbox.view` + `facebook.comments.view`; nothing stored) and answered/hidden through the existing `/api/facebook/comments/reply|moderate` routes (`facebook.comments.reply`). Comment automation stays in Phase 5.
 - Sound: one chime for all channels from `SupportUnreadBadge` (10s poll), per-user on/off cookie `smh_support_sound` (inbox bell + Support Settings → Notifications), desktop notifications when the tab is in the background. The old WhatsApp badge stays quiet while the Support badge is on the page.
+
+## 15. Phase 3 as built (AI Setup / Test Arena)
+
+- `/support/ai-setup` (`support.ai.configure`): phone-mockup sandbox (text, photo, voice note, suggested questions from the catalog, clear chat) running `runAiPipeline` with `sandbox: true` (no conversation, nothing sent; usage logged with `sandbox = true`); real AI switch per page/number with the go-live dialog; "AI Assistant" trainer (tools `update_business_info`, `add_faq`, `add_catalog_items`; PDF, photo or text/CSV attachments held in memory only); "Learn from chats" (reads human team replies of the last 7/30/90 days, proposes FAQ / profile facts / reply-style examples; nothing applies until approved).
+- Reply style: approved examples stored in `BusinessProfile.styleExamples` (JSON) and added to the reply prompt as wording guidance only; the price guardrail still applies.
+- Empty-catalog warning dialog whenever AI is switched on (overview card, AI behaviour tab, AI Setup).
+- Onboarding: "Test the AI in AI Setup" step (first sandbox reply writes `SUPPORT_ARENA_TESTED`); first-visit tours on the overview and AI Setup (`UserTourState`, "Turn off all guides").
+- **Only answer new customers** (Tuvia, 2026-12-23; default on): `AiSettings.newCustomersSince` is set the first time AI leaves OFF; a conversation whose first message is older is never answered by the AI (it is switched to AI off with reason `EXISTING_CUSTOMER`) unless staff turn the AI on in that chat (`SupportConversation.aiAllowedExistingAt`). Import history before turning AI on so existing customers are known.
+- Migrations `20261223120000_support_phase3_arena`, `20261223140000_support_ai_new_customers` (additive). No new env vars.

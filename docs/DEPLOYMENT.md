@@ -97,3 +97,9 @@ Behaviour notes for the owner:
 - A reply from the WhatsApp Business phone app or Business Suite pauses the AI for that conversation (default: until re-enabled in the inbox; optional auto-resume after N hours).
 - The AI pauses and notifies the team on: handoff, reply limit, an unrecognised photo, provider failure (after 3 tries), or a reply that mentioned a price not found in the catalog/business profile (the customer gets a safe "team will confirm" message instead; logged as `SUPPORT_AI_GUARDRAIL_BLOCKED`).
 - Monthly cost cap (AI behaviour tab) stops replies when the estimated spend reaches it. Estimates use the prices typed on the provider card.
+
+### Support Suite Phase 3 (AI Setup / Test Arena)
+
+- No new environment variables. Migrations `20261223120000_support_phase3_arena` and `20261223140000_support_ai_new_customers` are additive; back up the database before merging.
+- Before turning AI on, import history (Support Settings → Channels → "Copy WhatsApp history" / "Import recent chats"). "Only answer new customers" (default on) treats everyone whose first message is older than the moment AI was first turned on as an existing customer, and the AI never replies to them.
+

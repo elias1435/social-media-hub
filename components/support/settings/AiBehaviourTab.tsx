@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useEnableAiConfirm } from "@/components/support/EnableAiDialog";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import AiScopePicker, { type ScopeAccount } from "@/components/support/settings/AiScopePicker";
@@ -20,6 +21,8 @@ type Settings = {
   productTemplate: string;
   orderChangeWindowHours: number;
   monthlyCostCapUsd: number | null;
+  onlyNewCustomers: boolean;
+  newCustomersSince: string | null;
 };
 type Loaded = { settings: Settings; own: boolean; timezone: string; monthSpendUsd: number; providerReady: boolean };
 
@@ -30,6 +33,7 @@ export default function AiBehaviourTab({ accounts }: { accounts: ScopeAccount[] 
   const [data, setData] = useState<Loaded | null>(null);
   const [form, setForm] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirm: confirmEnable, dialog } = useEnableAiConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +55,7 @@ export default function AiBehaviourTab({ accounts }: { accounts: ScopeAccount[] 
 
   async function save() {
     if (!form || !data) return;
-    if (form.mode !== "OFF" && data.settings.mode === "OFF" && !window.confirm(T.confirmOn)) return;
+    if (form.mode !== "OFF" && data.settings.mode === "OFF" && !(await confirmEnable(scope))) return;
     setBusy(true);
     const res = await fetch("/api/support/ai-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, ...form, humanTakeoverResumeHours: form.humanTakeoverResumeHours || null, monthlyCostCapUsd: form.monthlyCostCapUsd ?? "" }) });
     const json = await res.json().catch(() => ({}));
@@ -70,6 +74,7 @@ export default function AiBehaviourTab({ accounts }: { accounts: ScopeAccount[] 
 
   return (
     <div className="space-y-6">
+      {dialog}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <AiScopePicker value={scope} onChange={setScope} accounts={accounts} />
         <div className="rounded-xl bg-slate-50 px-4 py-2 text-xs">
@@ -159,6 +164,13 @@ export default function AiBehaviourTab({ accounts }: { accounts: ScopeAccount[] 
         )}
         <label className="flex items-center gap-2 md:col-span-2">
           <input type="checkbox" checked={form.alwaysMentionDelivery} onChange={(e) => set("alwaysMentionDelivery", e.target.checked)} /> {T.mentionDelivery}
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={form.onlyNewCustomers} onChange={(e) => set("onlyNewCustomers", e.target.checked)} />
+          <span>
+            {T.onlyNew}
+            <span className="block text-xs text-slate-500">{T.onlyNewHelp}{form.newCustomersSince ? " " + T.onlyNewSince + " " + new Date(form.newCustomersSince).toLocaleString() + "." : ""}</span>
+          </span>
         </label>
         <label className="md:col-span-2">
           <span className="font-semibold">{T.productTemplate}</span>
