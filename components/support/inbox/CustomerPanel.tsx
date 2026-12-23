@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ExternalLink, Phone, Plus, Sparkles, ShoppingBag, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, Phone, Plus, X } from "lucide-react";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon, { channelLabel } from "./ChannelIcon";
 import { EmptyState, tagTone } from "./ConversationList";
+import CustomerExtras from "./CustomerExtras";
 import { displayName, type ConversationDetail, type Tag } from "./types";
 
 type Assignee = { id: string; name: string };
@@ -27,6 +28,19 @@ export default function CustomerPanel({
   const [assignees, setAssignees] = useState<Assignee[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [contact, setContact] = useState({ contactName: "", contactPhone: "", contactAddress: "" });
+  const [callState, setCallState] = useState<"NOT_SET_UP" | "OFF" | "SAVED">("NOT_SET_UP");
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/support/call-settings/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!cancelled && j?.state) setCallState(j.state);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const callHint = t(callState === "SAVED" ? "callSaved" : callState === "OFF" ? "callOff" : "callLater");
   const [note, setNote] = useState("");
   const [newTag, setNewTag] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,10 +134,11 @@ export default function CustomerPanel({
               <ExternalLink size={13} /> {t("profile")}
             </a>
           )}
-          <button type="button" disabled title={t("callLater")} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold opacity-50">
+          <button type="button" disabled title={callHint} aria-describedby="call-hint" className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold opacity-50">
             <Phone size={13} /> {t("call")}
           </button>
         </div>
+        <p id="call-hint" className="mt-1.5 max-w-[16rem] text-center text-[11px] text-slate-400">{callHint}</p>
       </div>
 
       <section className="space-y-2">
@@ -174,12 +189,7 @@ export default function CustomerPanel({
         )}
       </section>
 
-      <section className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-        <p className="flex items-center gap-1.5 font-semibold text-slate-700"><ShoppingBag size={14} /> {t("leadStatus")}</p>
-        <p className="mt-1">{t("leadPhase4")}</p>
-        <p className="mt-3 flex items-center gap-1.5 font-semibold text-slate-700"><Sparkles size={14} /> {t("summary")}</p>
-        <p className="mt-1">{t("summaryLater")}</p>
-      </section>
+      <CustomerExtras conversationId={conv.id} accountId={conv.accountId} canReply={canReply} contact={{ customerName: conv.contactName, phone: conv.contactPhone, address: conv.contactAddress }} assignees={assignees} />
 
       <section>
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">{t("notes")}</h4>

@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type SupportChannel, type SupportDirection, type SupportSenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { scheduleSummary } from "@/lib/support/summary";
 import { windowExpiry } from "@/lib/support/window";
 
 export type SupportAttachment = {
@@ -133,6 +134,10 @@ export async function ingestMessage(input: IngestInput): Promise<IngestResult> {
     data.aiPausedAt = new Date();
   }
   if (Object.keys(data).length) await prisma.supportConversation.update({ where: { id: conversation.id }, data });
+  // Phase 4: live messages (not history imports) refresh the chat summary once the chat is quiet.
+  if (!input.markRead && Date.now() - message.timestamp.getTime() < 3_600_000) {
+    await scheduleSummary(conversation.id, input.organizationId).catch((e) => console.warn("[support] summary schedule failed", e instanceof Error ? e.message : e));
+  }
 
   return { conversationId: conversation.id, messageId: created.id, created: true, conversationCreated };
 }

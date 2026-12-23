@@ -20,7 +20,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
     <AppShell>
       <InboxClient accounts={accounts} canReply={access.canReply} initialLocale={prefs.locale} initialConversationId={typeof c === "string" ? c : ""}
         initialAccountId={typeof account === "string" ? account : ""}
-        initialTab={tab === "comments" || tab === "unreplied" ? tab : undefined}
+        initialTab={tab === "comments" || tab === "unreplied" || tab === "orders" || tab === "tickets" ? tab : undefined}
         banners={banners}
       />
     </AppShell>

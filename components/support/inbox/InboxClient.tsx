@@ -11,6 +11,7 @@ import ConversationList, { type Tab } from "./ConversationList";
 import ThreadView from "./ThreadView";
 import CustomerPanel from "./CustomerPanel";
 import { CommentDetail, CommentList, CommentPostPanel, type InboxComment } from "./Comments";
+import { InboxOrderList, InboxTicketList } from "./OrdersTickets";
 import { SoundToggleButton } from "@/components/support/SoundSettings";
 import type { Channel, Conversation, InboxAccount } from "./types";
 import { setPreferenceCookie } from "@/lib/client-cookie";
@@ -54,6 +55,7 @@ export default function InboxClient({
   const [selectedId, setSelectedId] = useState(initialConversationId);
   const [view, setView] = useState<"list" | "thread" | "details">(initialConversationId ? "thread" : "list");
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const [ticketCount, setTicketCount] = useState(0);
   const requestSeq = useRef(0);
 
   useEffect(() => {
@@ -243,6 +245,9 @@ export default function InboxClient({
             selectedId={selectedId}
             onSelect={choose}
             unrepliedCount={unreplied}
+            ticketCount={ticketCount}
+            ordersSlot={<InboxOrderList selectedConversationId={selectedId} onSelect={choose} />}
+            ticketsSlot={<InboxTicketList selectedConversationId={selectedId} onSelect={choose} onCount={setTicketCount} />}
             commentsSlot={
               <CommentList
                 t={t}

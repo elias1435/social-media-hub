@@ -7,7 +7,9 @@ import { generateWith, resolveCandidates, type AiCandidate } from "@/lib/ai/rout
 import type { AiContentPart, AiMessage } from "@/lib/ai/types";
 import type { AiConfig } from "@/lib/support/ai-config";
 import { buildSystemPrompt } from "@/lib/support/ai-prompt";
-import { catalogScope, chargesOf, runTool, toolDefs, type ToolScope, type ToolState } from "@/lib/support/ai-tools";
+import { catalogScope, newToolState, runTool, toolDefs, type ToolScope } from "@/lib/support/ai-tools";
+import { loadLeadFields } from "@/lib/support/orders";
+import type { TicketReason } from "@/lib/support/tickets";
 import { fetchAttachmentBytes } from "@/lib/support/media-fetch";
 import type { SupportAttachment } from "@/lib/support/ingest";
 
@@ -27,7 +29,7 @@ export type PipelineInput = {
 export type InlineImage = { mime: string; data: string };
 
 export type PipelineResult =
-  | { kind: "reply"; text: string; images: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null }
+  | { kind: "reply"; text: string; images: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null; handoffCategory?: TicketReason | null; ticketCreated?: boolean; orderId?: string | null }
   | { kind: "pause"; reason: "UNKNOWN_IMAGE"; note: string };
 
 const MAX_ROUNDS = 5;
@@ -131,8 +133,9 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
   }
 
   const system = buildSystemPrompt({ settings, profile, channel: input.channel, language, timezone: input.cfg.timezone, customerName: input.customerName });
-  const tools = toolDefs(settings);
-  const state: ToolState = { prices: [], charges: chargesOf(profile), images: [], handoff: null, detailsSaved: false };
+  const leadFields = await loadLeadFields(input.scope.organizationId);
+  const tools = toolDefs(settings, leadFields);
+  const state = newToolState(profile, leadFields);
   let chain: AiCandidate[] = await resolveCandidates("chat_reply", input.scope.organizationId, input.scope.socialAccountId);
   let text = "";
   let used: AiCandidate | null = null;
@@ -162,17 +165,24 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
 
   text = text.trim();
   let guardrail: number[] | null = null;
-  const bad = unverifiedAmounts(text, expandAllowed(state.prices, state.charges));
+  const allowed = expandAllowed(state.prices, state.charges);
+  for (const n of state.exact) allowed.add(Math.round(n * 100) / 100);
+  // An order was placed: the owner's confirmation template (amounts computed in code) replaces the model's text.
+  if (state.orderConfirmation) text = state.orderConfirmation;
+  const bad = state.orderConfirmation ? [] : unverifiedAmounts(text, allowed);
   if (bad.length) {
     guardrail = bad;
     text = SAFE_PRICE_MESSAGE[language];
     state.handoff = state.handoff ?? "AI reply mentioned an unverified price";
+    state.handoffCategory = state.handoffCategory ?? "AI_UNANSWERED";
     state.images = [];
   }
   if (!text) {
     text = HANDOFF_MESSAGE[language];
     state.handoff = state.handoff ?? "The AI had no answer";
+    state.handoffCategory = state.handoffCategory ?? "AI_UNANSWERED";
   }
-  if (text.length > MAX_REPLY_CHARS) text = text.slice(0, MAX_REPLY_CHARS - 1).trimEnd() + "…";
-  return { kind: "reply", text, images: state.images, handoff: state.handoff, provider: used?.label ?? "", model: used?.model ?? "", guardrail };
+  if (text.length > MAX_REPLY_CHARS && !state.orderConfirmation) text = text.slice(0, MAX_REPLY_CHARS - 1).trimEnd() + "…";
+  const handoffCategory = state.handoff ? (state.handoffCategory ?? (guardrail || !used ? "AI_UNANSWERED" : "HUMAN_REQUEST")) : null;
+  return { kind: "reply", text, images: state.images, handoff: state.handoff, provider: used?.label ?? "", model: used?.model ?? "", guardrail, handoffCategory, ticketCreated: state.ticketCreated, orderId: state.orderId };
 }

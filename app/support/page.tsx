@@ -6,6 +6,8 @@ import NoAccess from "@/components/support/NoAccess";
 import ChannelIcon from "@/components/support/inbox/ChannelIcon";
 import AiStatusCard from "@/components/support/AiStatusCard";
 import Tour from "@/components/support/Tour";
+import SupportInsights from "@/components/support/SupportInsights";
+import { supportAnalytics } from "@/lib/support/analytics";
 import { prisma } from "@/lib/prisma";
 import { getSupportAccess, visibleConversationWhere } from "@/lib/support/permissions";
 import { supportAccountOptions } from "@/lib/support/accounts";
@@ -55,6 +57,8 @@ export default async function SupportDashboard() {
     { label: "Test the AI in AI Setup", done: arenaTested > 0, href: "/support/ai-setup" },
     { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/ai-setup" },
   ];
+  // Phase 5: dashboard analytics (team performance for people who manage Support).
+  const insights = await supportAnalytics(org, { includeTeam: access.canConfigure });
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
   return (
     <AppShell>
@@ -116,6 +120,7 @@ export default async function SupportDashboard() {
         </section>
         <AiStatusCard canConfigure={access.canConfigure} />
       </div>
+      <SupportInsights data={insights} showTeam={access.canConfigure} />
     </AppShell>
   );
 }

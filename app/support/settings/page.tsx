@@ -20,7 +20,7 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   ]);
   return (
     <AppShell>
-      <PageHeader title="Support Settings" description="Channels, AI behaviour, business profile, inbox visibility, tags and saved replies." />
+      <PageHeader title="Support Settings" description="Channels, AI behaviour, business profile, phone line, inbox visibility, tags and saved replies." />
       <SupportSettingsClient
         visibility={(setting?.inboxVisibility as "ASSIGNED" | "ALL" | undefined) ?? "ASSIGNED"}
         accounts={accounts}

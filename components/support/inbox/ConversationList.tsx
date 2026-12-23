@@ -63,6 +63,9 @@ export default function ConversationList({
   onSelect,
   unrepliedCount,
   commentsSlot,
+  ordersSlot,
+  ticketsSlot,
+  ticketCount = 0,
 }: {
   t: (k: StringKey) => string;
   tab: Tab;
@@ -79,6 +82,10 @@ export default function ConversationList({
   unrepliedCount: number;
   /** Comments tab content (list of Facebook comments), rendered in place of the placeholder. */
   commentsSlot?: ReactNode;
+  /** Orders and Tickets tab content (Phase 4). */
+  ordersSlot?: ReactNode;
+  ticketsSlot?: ReactNode;
+  ticketCount?: number;
 }) {
   const listTab = tab === "messages" || tab === "unreplied";
   return (
@@ -86,7 +93,7 @@ export default function ConversationList({
       <div role="tablist" className="grid grid-cols-5 border-b border-slate-100 px-2 pt-2">
         {TABS.map(({ key, label, icon: Icon }) => {
           const active = tab === key;
-          const badge = key === "unreplied" ? unrepliedCount : 0;
+          const badge = key === "unreplied" ? unrepliedCount : key === "tickets" ? ticketCount : 0;
           return (
             <button
               key={key}
@@ -184,6 +191,10 @@ export default function ConversationList({
             )}
           </div>
         </>
+      ) : tab === "orders" && ordersSlot ? (
+        ordersSlot
+      ) : tab === "tickets" && ticketsSlot ? (
+        ticketsSlot
       ) : tab === "comments" && commentsSlot ? (
         commentsSlot
       ) : tab === "comments" ? (

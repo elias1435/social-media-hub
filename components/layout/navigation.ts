@@ -20,7 +20,9 @@ import {
   PlaySquare,
   ScrollText,
   ShieldCheck,
+  ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -53,6 +55,8 @@ export const navGroups: NavGroup[] = [
       { label: "Overview", href: "/support", icon: LayoutGrid, permission: "support.inbox.view" },
       { label: "Catalog", href: "/support/catalog", icon: Package, permission: "support.ai.configure" },
       { label: "AI Setup", href: "/support/ai-setup", icon: Bot, permission: "support.ai.configure" },
+      { label: "Leads & orders", href: "/support/leads", icon: ShoppingBag, permission: "support.leads.manage" },
+      { label: "Chat summaries", href: "/support/summaries", icon: Sparkles, permission: "support.inbox.view" },
       { label: "Support settings", href: "/support/settings", icon: SlidersHorizontal, permission: "support.ai.configure" },
     ],
   },

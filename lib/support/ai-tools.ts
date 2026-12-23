@@ -3,6 +3,9 @@ import type { BusinessProfile, CatalogItem, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { AiToolDef } from "@/lib/ai/types";
 import type { EffectiveAiSettings } from "@/lib/support/ai-config";
+import { isOrderTool, orderToolDefs, runOrderTool } from "@/lib/support/ai-order-tools";
+import type { LeadFieldDef } from "@/lib/support/orders";
+import { isTicketReason, type TicketReason } from "@/lib/support/tickets";
 
 /** What the tools are allowed to touch: one organization, one page/number, one conversation (spec §5.3). */
 export type ToolScope = { organizationId: string; socialAccountId: string; conversationId: string | null; sandbox: boolean };
@@ -13,7 +16,22 @@ export type ToolState = {
   images: string[];
   handoff: string | null;
   detailsSaved: boolean;
+  // Phase 4 (orders and tickets)
+  leadFields: LeadFieldDef[];
+  /** Lead answers given in this turn (the sandbox keeps them only here). */
+  lead: Record<string, string>;
+  /** Amounts computed in code this turn (order quotes); the price check accepts them as they are. */
+  exact: number[];
+  /** Rendered confirmation template: replaces the model's text, sent verbatim. */
+  orderConfirmation: string | null;
+  orderId: string | null;
+  handoffCategory: TicketReason | null;
+  ticketCreated: boolean;
 };
+
+export function newToolState(profile: BusinessProfile | null, leadFields: LeadFieldDef[]): ToolState {
+  return { prices: [], charges: chargesOf(profile), images: [], handoff: null, detailsSaved: false, leadFields, lead: {}, exact: [], orderConfirmation: null, orderId: null, handoffCategory: null, ticketCreated: false };
+}
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -29,7 +47,7 @@ export function chargesOf(profile: BusinessProfile | null): number[] {
   return [profile?.deliveryChargeInside, profile?.deliveryChargeOutside].map(num).filter((n): n is number => n != null && Number.isFinite(n));
 }
 
-export function toolDefs(settings: EffectiveAiSettings): AiToolDef[] {
+export function toolDefs(settings: EffectiveAiSettings, leadFields: LeadFieldDef[] = []): AiToolDef[] {
   const defs: AiToolDef[] = [
     {
       name: "search_catalog",
@@ -49,8 +67,16 @@ export function toolDefs(settings: EffectiveAiSettings): AiToolDef[] {
     {
       name: "handoff_to_human",
       description: "Hand the conversation to a human team member: when information is missing, the customer asks for a person, complains, wants to order or change an order, or you are unsure.",
-      parameters: { type: "object", properties: { reason: { type: "string", description: "Short reason for the team" } }, required: ["reason"] },
+      parameters: {
+        type: "object",
+        properties: {
+          reason: { type: "string", description: "Short reason for the team" },
+          category: { type: "string", enum: ["HUMAN_REQUEST", "COMPLAINT", "REFUND", "CANCELLATION", "PAYMENT", "AI_UNANSWERED", "ORDER_CHANGE", "OTHER"], description: "Why the team is needed (creates a ticket)" },
+        },
+        required: ["reason"],
+      },
     },
+    ...(leadFields.length ? orderToolDefs(leadFields) : []),
   ];
   if (settings.photoPolicy !== "NEVER_LINK") {
     defs.push({
@@ -127,6 +153,7 @@ export async function runTool(name: string, args: Record<string, unknown>, scope
     }
     if (name === "handoff_to_human") {
       state.handoff = (typeof args.reason === "string" && args.reason.trim().slice(0, 200)) || "Customer needs a human";
+      state.handoffCategory = isTicketReason(args.category) ? args.category : (state.handoffCategory ?? "HUMAN_REQUEST");
       return { content: JSON.stringify({ ok: true, instruction: "Tell the customer briefly that a team member will reply soon. Do not promise anything else." }) };
     }
     if (name === "send_product_images") {
@@ -136,6 +163,7 @@ export async function runTool(name: string, args: Record<string, unknown>, scope
       for (const i of items) for (const url of imagesOf(i)) if (state.images.length < 4 && !state.images.includes(url)) state.images.push(url);
       return { content: JSON.stringify({ queued: state.images.length, note: state.images.length ? "Photos will be sent after your text." : "These items have no photos." }) };
     }
+    if (isOrderTool(name)) return await runOrderTool(name, args, scope, settings, profile, state);
     return { content: JSON.stringify({ error: "Unknown tool" }), isError: true };
   } catch (e) {
     console.error("[ai] tool failed", name, e instanceof Error ? e.message : e);
