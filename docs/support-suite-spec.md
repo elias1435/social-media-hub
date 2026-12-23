@@ -490,3 +490,10 @@ The reference is Presswayy's Omnichat screen. We match the structure and interac
 - Retries: provider failure → job back to `PENDING` after 30s/60s (picked up by the cron sweep), then `FAILED` + pause `ERROR`. Any failure after a send was attempted → `NEEDS_REVIEW` + pause (never double-reply). A crashed run (job still `RUNNING` past its lock) → `NEEDS_REVIEW` + pause.
 - Catalog photos sent by the AI go by https link (WhatsApp `image.link`, Messenger attachment `url`); the inbox shows them by redirecting to that owner-entered URL.
 - Local verification used a mock OpenAI-compatible server and a local stand-in for graph.facebook.com: reply with tools, merge wait, guardrail, handoff, human takeover, reply limit, fallback, retry via cron, crash recovery via cron, Messenger reply + own-echo ignored. Gemini and Anthropic adapters were checked against mocks of their documented request/response shapes. No real provider or Meta call was made.
+
+## 14. Inbox switch-over (2026-12-23, Tuvia asked for one inbox)
+
+Brought forward from Phase 5 at Tuvia's request:
+- `/facebook/messages` and `/whatsapp/inbox` redirect to `/support/inbox?account=<id>` for anyone with `support.inbox.view`; roles without it keep the old pages. `/whatsapp` (numbers) and `/whatsapp/templates` stay.
+- Comments tab: Facebook comments are read live from the Graph API (`GET /api/support/comments`, needs `support.inbox.view` + `facebook.comments.view`; nothing stored) and answered/hidden through the existing `/api/facebook/comments/reply|moderate` routes (`facebook.comments.reply`). Comment automation stays in Phase 5.
+- Sound: one chime for all channels from `SupportUnreadBadge` (10s poll), per-user on/off cookie `smh_support_sound` (inbox bell + Support Settings → Notifications), desktop notifications when the tab is in the background. The old WhatsApp badge stays quiet while the Support badge is on the page.
