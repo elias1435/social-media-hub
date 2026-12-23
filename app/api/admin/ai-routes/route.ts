@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!scope) return NextResponse.json({ error: "Unknown scope" }, { status: 400 });
   const routes = await prisma.aiRoute.findMany({ where: scope, select: { task: true, providerId: true, model: true } });
   const accounts = admin.organizationId
-    ? await prisma.socialAccount.findMany({ where: { organizationId: admin.organizationId, platform: { in: ["FACEBOOK", "WHATSAPP"] } }, select: { id: true, name: true, platform: true }, orderBy: { name: "asc" } })
+    ? await prisma.socialAccount.findMany({ where: { organizationId: admin.organizationId, platform: { in: ["FACEBOOK", "WHATSAPP"] }, NOT: { platform: "WHATSAPP", status: "DISCONNECTED" } }, select: { id: true, name: true, platform: true }, orderBy: { name: "asc" } })
     : [];
   return NextResponse.json({ routes, accounts });
 }
