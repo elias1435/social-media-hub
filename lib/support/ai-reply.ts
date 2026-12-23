@@ -7,6 +7,7 @@ import { checkAiEligibility, loadAiConfig, MERGE_WAIT_MAX, MERGE_WAIT_MIN } from
 import { runAiPipeline } from "@/lib/support/ai-pipeline";
 import { notifySupportTeam } from "@/lib/support/notify";
 import { sendOnConversation, SendError } from "@/lib/support/send";
+import { createTicket, type TicketReason } from "@/lib/support/tickets";
 
 export const AI_REPLY_KIND = "ai_reply";
 const LOCK_MS = 300_000; // covers 5 tool rounds with one fallback each (20s timeout per call)
@@ -21,6 +22,11 @@ async function pauseAi(conv: SupportConversation, reason: string, title: string,
   if (changed.count) await notifySupportTeam(conv, title, description);
 }
 
+/** Phase 4: every AI handoff also leaves a ticket for the team (the pause notice already told them). */
+async function ticketFor(conv: SupportConversation, reason: TicketReason, details: string, orderId?: string | null) {
+  await createTicket({ organizationId: conv.organizationId, conversationId: conv.id, orderId: orderId ?? null, reason, details, createdBy: "AI", quiet: true }).catch((e) => console.error("[ai] ticket failed", e instanceof Error ? e.message : e));
+}
+
 /**
  * Schedules (or re-schedules) the AI reply for a conversation after a customer message (spec §5.2 steps 1–2).
  * A newer message pushes the job forward, which restarts the merge wait. Must be called inside a request.
@@ -31,7 +37,10 @@ export async function scheduleAiReply(conversationId: string, opts: { useAfter?:
   const cfg = await loadAiConfig(conv.organizationId, conv.socialAccountId);
   const ok = await checkAiEligibility(conv, cfg);
   if (!ok.ok) {
-    if (ok.reason === "REPLY_LIMIT") await pauseAi(conv, "REPLY_LIMIT", "AI handed a chat to the team", `The AI reached its reply limit (${cfg.settings.replyLimitPerCustomer}) for this customer.`);
+    if (ok.reason === "REPLY_LIMIT" && !conv.aiPausedReason) {
+      await pauseAi(conv, "REPLY_LIMIT", "AI handed a chat to the team", `The AI reached its reply limit (${cfg.settings.replyLimitPerCustomer}) for this customer.`);
+      await ticketFor(conv, "HUMAN_REQUEST", `The AI reached its reply limit (${cfg.settings.replyLimitPerCustomer}).`);
+    }
     return;
   }
   const wait = clampWait(cfg.settings.mergeWaitSeconds);
@@ -167,6 +176,7 @@ async function answer(conversationId: string): Promise<{ outcome: RunOutcome; sn
 
   if (result.kind === "pause") {
     await pauseAi(conv, "UNKNOWN_IMAGE", "Customer sent a photo the AI does not know", "AI paused so the team can answer. " + result.note.slice(0, 150));
+    await ticketFor(conv, "UNKNOWN_IMAGE", result.note.slice(0, 500));
     return { outcome: "paused", snapshot };
   }
 
@@ -191,7 +201,10 @@ async function answer(conversationId: string): Promise<{ outcome: RunOutcome; sn
       .create({ data: { organizationId: conv.organizationId, action: "SUPPORT_AI_GUARDRAIL_BLOCKED", entityType: "SupportConversation", entityId: conv.id, details: { unverifiedAmounts: result.guardrail, provider: result.provider, model: result.model } } })
       .catch(() => null);
   }
-  if (result.handoff) await pauseAi(fresh, "HANDOFF", "AI handed a chat to the team", result.handoff);
+  if (result.handoff) {
+    await pauseAi(fresh, "HANDOFF", "AI handed a chat to the team", result.handoff);
+    if (!result.ticketCreated) await ticketFor(fresh, result.handoffCategory ?? "HUMAN_REQUEST", result.handoff, result.orderId);
+  }
   return { outcome: "replied", snapshot };
 }
 

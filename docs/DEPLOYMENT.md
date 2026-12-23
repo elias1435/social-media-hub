@@ -103,3 +103,8 @@ Behaviour notes for the owner:
 - No new environment variables. Migrations `20261223120000_support_phase3_arena` and `20261223140000_support_ai_new_customers` are additive; back up the database before merging.
 - Before turning AI on, import history (Support Settings → Channels → "Copy WhatsApp history" / "Import recent chats"). "Only answer new customers" (default on) treats everyone whose first message is older than the moment AI was first turned on as an existing customer, and the AI never replies to them.
 
+### Support Suite Phase 4 (leads, orders, tickets, summaries)
+
+- No new environment variables. Migration `20261224090000_support_phase4_orders` is additive; back up the database before merging.
+- The per-minute cron (`/api/automation/run`) now also writes chat summaries (5 minutes after a chat goes quiet, using the AI provider) and sends "customer waiting" alerts when that setting is on. Summaries can be turned off in Support settings → Orders & alerts.
+- Before the AI takes real orders, check Support settings → Lead fields and → Orders & alerts (confirmation message), and set both delivery charges in the business profile: without a delivery charge the AI hands the order to the team instead of placing it.

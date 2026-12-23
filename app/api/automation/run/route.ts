@@ -4,6 +4,9 @@ import {prisma} from "@/lib/prisma";
 import {decryptToken,graphGet} from "@/lib/meta-connection";
 import {notifyWorkspaceUser} from "@/lib/notifications";
 import {AI_REPLY_KIND,sweepAiReplyJobs} from "@/lib/support/ai-reply";
+import {AI_SUMMARY_KIND,sweepSummaryJobs,sweepWaitingCustomers} from "@/lib/support/summary";
+// Support Suite jobs with their own sweeps, kept out of the generic loop below.
+const SUPPORT_KINDS=[AI_REPLY_KIND,AI_SUMMARY_KIND];
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function validSecret(request:NextRequest){
@@ -61,8 +64,10 @@ export async function POST(request:NextRequest){
  if(!validSecret(request))return NextResponse.json({error:"Unauthorized"},{status:401});
  // Support Suite: AI replies have their own sweep (retries, locks, interrupted runs); keep them out of the generic loop.
  const support=await sweepAiReplyJobs().catch(e=>({error:e instanceof Error?e.message:"AI sweep failed"}));
- await prisma.automationJob.updateMany({where:{kind:{not:AI_REPLY_KIND},status:"RUNNING",lockedUntil:{lt:new Date()}},data:{status:"NEEDS_REVIEW",lockedUntil:null,lastError:"Worker interrupted; inspect before retrying to avoid duplicate external actions."}});
- const due=await prisma.automationJob.findMany({where:{kind:{not:AI_REPLY_KIND},status:"PENDING",scheduledAt:{lte:new Date()}},orderBy:{scheduledAt:"asc"},take:10,select:{id:true,organizationId:true,kind:true,payload:true}});
+ const summaries=await sweepSummaryJobs().catch(e=>({error:e instanceof Error?e.message:"Summary sweep failed"}));
+ const waiting=await sweepWaitingCustomers().catch(e=>({error:e instanceof Error?e.message:"Waiting sweep failed"}));
+ await prisma.automationJob.updateMany({where:{kind:{notIn:SUPPORT_KINDS},status:"RUNNING",lockedUntil:{lt:new Date()}},data:{status:"NEEDS_REVIEW",lockedUntil:null,lastError:"Worker interrupted; inspect before retrying to avoid duplicate external actions."}});
+ const due=await prisma.automationJob.findMany({where:{kind:{notIn:SUPPORT_KINDS},status:"PENDING",scheduledAt:{lte:new Date()}},orderBy:{scheduledAt:"asc"},take:10,select:{id:true,organizationId:true,kind:true,payload:true}});
  let done=0,review=0;
  for(const job of due){
   const claimed=await prisma.automationJob.updateMany({where:{id:job.id,status:"PENDING"},data:{status:"RUNNING",attempts:{increment:1},lockedUntil:new Date(Date.now()+10*60000)}});
@@ -78,5 +83,5 @@ export async function POST(request:NextRequest){
    review++;
   }
  }
- return NextResponse.json({processed:done,needsReview:review,checked:due.length,support});
+ return NextResponse.json({processed:done,needsReview:review,checked:due.length,support,summaries,waiting});
 }

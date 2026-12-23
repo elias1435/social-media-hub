@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ExternalLink, Phone, Plus, Sparkles, ShoppingBag, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, Phone, Plus, X } from "lucide-react";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon, { channelLabel } from "./ChannelIcon";
 import { EmptyState, tagTone } from "./ConversationList";
+import CustomerExtras from "./CustomerExtras";
 import { displayName, type ConversationDetail, type Tag } from "./types";
 
 type Assignee = { id: string; name: string };
@@ -174,12 +175,7 @@ export default function CustomerPanel({
         )}
       </section>
 
-      <section className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-        <p className="flex items-center gap-1.5 font-semibold text-slate-700"><ShoppingBag size={14} /> {t("leadStatus")}</p>
-        <p className="mt-1">{t("leadPhase4")}</p>
-        <p className="mt-3 flex items-center gap-1.5 font-semibold text-slate-700"><Sparkles size={14} /> {t("summary")}</p>
-        <p className="mt-1">{t("summaryLater")}</p>
-      </section>
+      <CustomerExtras conversationId={conv.id} accountId={conv.accountId} canReply={canReply} contact={{ customerName: conv.contactName, phone: conv.contactPhone, address: conv.contactAddress }} assignees={assignees} />
 
       <section>
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">{t("notes")}</h4>
