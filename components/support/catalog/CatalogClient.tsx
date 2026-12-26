@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FileUp, ImageIcon, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { FileUp, ImageIcon, Pencil, Plus, Search, Trash2, Video, X } from "lucide-react";
+import MediaField from "@/components/support/catalog/MediaField";
 
 type Account = { id: string; name: string; channel: string };
 type Item = {
@@ -12,14 +13,15 @@ type Item = {
   oldPrice: number | null;
   details: string | null;
   images: string[];
+  videos: string[];
   link: string | null;
   stockNote: string | null;
   active: boolean;
   sortOrder: number;
 };
-type Form = { id?: string; socialAccountId: string; name: string; price: string; oldPrice: string; details: string; images: string[]; link: string; stockNote: string; active: boolean; sortOrder: string };
+type Form = { id?: string; socialAccountId: string; name: string; price: string; oldPrice: string; details: string; images: string[]; videos: string[]; link: string; stockNote: string; active: boolean; sortOrder: string };
 
-const empty: Form = { socialAccountId: "org", name: "", price: "", oldPrice: "", details: "", images: [""], link: "", stockNote: "", active: true, sortOrder: "0" };
+const empty: Form = { socialAccountId: "org", name: "", price: "", oldPrice: "", details: "", images: [], videos: [], link: "", stockNote: "", active: true, sortOrder: "0" };
 const field = "mt-1 w-full rounded-lg border border-slate-200 p-2 text-sm";
 const money = (n: number) => "৳" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const SAMPLE = "name,price,old price,details,images,link,stock,active\nCotton saree,1450,1800,\"6 yards, free size. Delivery 2-3 days\",https://example.com/saree.jpg,,In stock,yes\n";
@@ -32,6 +34,8 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
   const [form, setForm] = useState<Form | null>(null);
   const [csvOpen, setCsvOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [uploads, setUploads] = useState(0);
+  const setUploading = (busy: boolean) => setUploads((n) => n + (busy ? 1 : -1));
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/support/catalog?q=${encodeURIComponent(q)}&account=${encodeURIComponent(account)}`, { cache: "no-store" });
@@ -51,7 +55,7 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
 
   async function save() {
     if (!form) return;
-    const body = { ...form, images: form.images.map((s) => s.trim()).filter(Boolean), socialAccountId: form.socialAccountId };
+    const body = { ...form, socialAccountId: form.socialAccountId };
     const res = await fetch(form.id ? `/api/support/catalog/${form.id}` : "/api/support/catalog", { method: form.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return toast.error(json.error || "Could not save");
@@ -82,7 +86,8 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
       price: String(i.price),
       oldPrice: i.oldPrice == null ? "" : String(i.oldPrice),
       details: i.details ?? "",
-      images: i.images.length ? i.images : [""],
+      images: i.images,
+      videos: i.videos,
       link: i.link ?? "",
       stockNote: i.stockNote ?? "",
       active: i.active,
@@ -133,7 +138,7 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
                       <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400"><ImageIcon size={16} /></span>
                     )}
                     <div className="min-w-0">
-                      <p className="font-semibold">{i.name}</p>
+                      <p className="font-semibold">{i.name}{i.videos.length > 0 && <Video size={14} className="ml-1.5 inline text-slate-400" aria-label="Has a video" />}</p>
                       <p className="max-w-md truncate text-xs text-slate-500">{[i.stockNote, i.details].filter(Boolean).join(" · ")}</p>
                     </div>
                   </div>
@@ -175,12 +180,9 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
               <label><span className="font-semibold">Price (৳) *</span><input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={field} /></label>
               <label><span className="font-semibold">Old price (৳)</span><input inputMode="decimal" value={form.oldPrice} onChange={(e) => setForm({ ...form, oldPrice: e.target.value })} className={field} /></label>
               <label className="sm:col-span-2"><span className="font-semibold">Details</span><textarea rows={4} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} placeholder="Packages, sizes, delivery time, coverage area, terms…" className={field} /></label>
-              <div className="sm:col-span-2">
-                <span className="font-semibold">Image links (up to 4, https://)</span>
-                {form.images.map((u, idx) => (
-                  <input key={idx} value={u} onChange={(e) => setForm({ ...form, images: form.images.map((x, j) => (j === idx ? e.target.value : x)) })} placeholder="https://…" className={field} />
-                ))}
-                {form.images.length < 4 && <button type="button" onClick={() => setForm({ ...form, images: [...form.images, ""] })} className="mt-1 text-xs font-semibold text-[var(--accent-700)]">+ another image</button>}
+              <div className="space-y-3 sm:col-span-2">
+                <MediaField kind="image" label="Photos" hint="Up to 4. The first photo is the main one." max={4} value={form.images} onChange={(update) => setForm((f) => f && { ...f, images: update(f.images) })} onBusy={setUploading} />
+                <MediaField kind="video" label="Videos" hint="Up to 2, MP4, 16 MB each. The AI sends a video when a customer asks for one." max={2} value={form.videos} onChange={(update) => setForm((f) => f && { ...f, videos: update(f.videos) })} onBusy={setUploading} />
               </div>
               <label><span className="font-semibold">Link</span><input value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} placeholder="https://…" className={field} /></label>
               <label><span className="font-semibold">Stock note</span><input value={form.stockNote} onChange={(e) => setForm({ ...form, stockNote: e.target.value })} placeholder="In stock / Pre-order" className={field} /></label>
@@ -196,7 +198,7 @@ export default function CatalogClient({ accounts }: { accounts: Account[] }) {
             </div>
             <footer className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setForm(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Cancel</button>
-              <button type="button" onClick={() => void save()} className="rounded-lg bg-[var(--accent-600)] px-4 py-2 text-sm font-semibold text-white">Save</button>
+              <button type="button" disabled={uploads > 0} onClick={() => void save()} className="rounded-lg bg-[var(--accent-600)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{uploads > 0 ? "Uploading…" : "Save"}</button>
             </footer>
           </div>
         </div>

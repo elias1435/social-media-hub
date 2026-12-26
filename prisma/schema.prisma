@@ -64,6 +64,7 @@ model Organization {
   aiSettings    AiSettings[]
   businessProfiles BusinessProfile[]
   catalogItems  CatalogItem[]
+  catalogMedia  CatalogMedia[]
   aiUsage       AiUsage[]
   knowledgeSuggestions KnowledgeSuggestion[]
   trainerMessages TrainerMessage[]
@@ -653,6 +654,8 @@ model CatalogItem {
   oldPrice        Decimal? @db.Decimal(12, 2)
   details         String?  @db.Text
   images          Json?
+  // Uploaded videos: ["/catalog-media/<id>.mp4"]
+  videos          Json?
   link            String?  @db.Text
   stockNote       String?
   active          Boolean  @default(true)
@@ -665,6 +668,34 @@ model CatalogItem {
 
   @@index([organizationId, active])
   @@index([socialAccountId])
+}
+
+// Photos and videos uploaded for catalog items. Kept in MySQL because Hostinger replaces the app folder on every deploy.
+model CatalogMedia {
+  id              String    @id @db.VarChar(32)
+  organizationId  String
+  kind            String    @db.VarChar(10) // image | video
+  mime            String    @db.VarChar(60)
+  name            String?
+  size            Int
+  completedAt     DateTime? // null while the upload is still in progress
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chunks       CatalogMediaChunk[]
+
+  @@index([organizationId, createdAt])
+}
+
+model CatalogMediaChunk {
+  mediaId String @db.VarChar(32)
+  idx     Int
+  data    Bytes  @db.MediumBlob
+
+  media CatalogMedia @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, idx])
 }
 
 model AiUsage {

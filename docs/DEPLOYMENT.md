@@ -120,3 +120,10 @@ Behaviour notes for the owner:
 - No new environment variables. The SIP password entered in Support settings, Voice & calls, is encrypted with `SOCIAL_TOKEN_ENCRYPTION_KEY`. If that key changes, enter the password again.
 - Migration `20261224150000_support_phase6_calls` is additive. Back up the database before merging.
 - The server test makes one outgoing WebSocket (wss) connection from the Hostinger app to the provider's address. Outbound connections must be allowed, which is the default on Hostinger.
+
+### Support Suite: catalog photo and video uploads
+
+- Migration `20261226080000_support_catalog_uploads` is additive: `CatalogItem.videos` and the tables `CatalogMedia` and `CatalogMediaChunk`. Back up the database before merging.
+- Uploads are stored in MySQL, because Hostinger replaces the app folder on every deployment. Database backups therefore include them and get larger.
+- Optional environment variable `CATALOG_MEDIA_MAX_MB` (default 500): total space for uploads. Hostinger stops all writes to a database that is over its plan limit, so keep this well below the limit shown in hPanel → Databases.
+- Uploaded files are public at `/catalog-media/<random id>.jpg|mp4`, because WhatsApp and Messenger download them by link. `AUTH_URL` must be the public https address of the hub, otherwise the AI skips uploaded photos and videos.

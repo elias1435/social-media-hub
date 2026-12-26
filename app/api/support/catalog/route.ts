@@ -5,6 +5,7 @@ import { getSupportAccess, SUPPORT_PERMISSIONS } from "@/lib/support/permissions
 import { fail, forbidden } from "@/lib/support/http";
 import { resolveScope } from "@/lib/support/ai-scope";
 import { MAX_CATALOG_ITEMS, parseCatalogInput, serializeItem } from "@/lib/support/catalog";
+import { missingCatalogMedia } from "@/lib/support/catalog-media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
   if ((await prisma.catalogItem.count({ where: { organizationId: access.organizationId } })) >= MAX_CATALOG_ITEMS) return fail(`The catalog is limited to ${MAX_CATALOG_ITEMS} items`);
   const parsed = parseCatalogInput(b);
   if ("error" in parsed) return fail(parsed.error);
+  if (await missingCatalogMedia(access.organizationId, [parsed.data])) return fail("An uploaded photo or video is no longer available. Remove it and upload it again.");
   const item = await prisma.catalogItem.create({ data: { ...(parsed.data as object), organizationId: access.organizationId, socialAccountId: scope.socialAccountId } as Prisma.CatalogItemUncheckedCreateInput });
   await prisma.activityLog.create({ data: { organizationId: access.organizationId, actorUserId: access.userId, action: "SUPPORT_CATALOG_ITEM_CREATED", entityType: "CatalogItem", entityId: item.id, details: { name: item.name } } }).catch(() => null);
   return NextResponse.json({ item: serializeItem(item) }, { status: 201 });

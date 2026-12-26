@@ -1,14 +1,17 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { isUploadedMediaPath } from "@/lib/support/catalog-media-path";
 import { moneyOrNull, textOrNull } from "@/lib/support/ai-scope";
 
 export const MAX_CATALOG_ITEMS = 2000;
+export const MAX_VIDEOS = 2;
 
 export function validImageUrls(raw: unknown): string[] | false {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[\s|]+/) : [];
   const urls = list.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean);
   if (urls.length > 4) return false;
   for (const u of urls) {
+    if (isUploadedMediaPath(u, "image")) continue;
     try {
       const x = new URL(u);
       if (x.protocol !== "https:" || x.username || x.password) return false;
@@ -17,6 +20,12 @@ export function validImageUrls(raw: unknown): string[] | false {
     }
   }
   return urls;
+}
+
+/** Videos are uploads only: a page link (YouTube, Facebook) cannot be sent as a chat video. */
+export function validVideoPaths(raw: unknown): string[] | false {
+  const list = (Array.isArray(raw) ? raw : []).filter((u): u is string => typeof u === "string" && Boolean(u));
+  return list.length <= MAX_VIDEOS && list.every((u) => isUploadedMediaPath(u, "video")) ? list : false;
 }
 
 /** Validates one catalog item from the form or a CSV row. Returns data or an error message. */
@@ -46,8 +55,13 @@ export function parseCatalogInput(b: Record<string, unknown>, partial = false): 
   if ("stockNote" in b) data.stockNote = textOrNull(b.stockNote, 190);
   if ("images" in b) {
     const imgs = validImageUrls(b.images);
-    if (imgs === false) return { error: "Up to 4 image links, each starting with https://" };
+    if (imgs === false) return { error: "Up to 4 photos: uploads, or links starting with https://" };
     data.images = imgs.length ? imgs : Prisma.DbNull;
+  }
+  if ("videos" in b) {
+    const vids = validVideoPaths(b.videos);
+    if (vids === false) return { error: `Up to ${MAX_VIDEOS} uploaded videos` };
+    data.videos = vids.length ? vids : Prisma.DbNull;
   }
   if ("active" in b) data.active = b.active !== false && b.active !== "false" && b.active !== "0" && b.active !== "no";
   if ("sortOrder" in b && b.sortOrder !== "" && b.sortOrder != null) {
@@ -117,7 +131,7 @@ export function csvToRecords(text: string): { records: Record<string, string>[];
   return { records, unknownHeaders };
 }
 
-export function serializeItem(i: { id: string; socialAccountId: string | null; name: string; price: unknown; oldPrice: unknown; details: string | null; images: unknown; link: string | null; stockNote: string | null; active: boolean; sortOrder: number; updatedAt: Date }) {
+export function serializeItem(i: { id: string; socialAccountId: string | null; name: string; price: unknown; oldPrice: unknown; details: string | null; images: unknown; videos: unknown; link: string | null; stockNote: string | null; active: boolean; sortOrder: number; updatedAt: Date }) {
   return {
     id: i.id,
     socialAccountId: i.socialAccountId,
@@ -126,6 +140,7 @@ export function serializeItem(i: { id: string; socialAccountId: string | null; n
     oldPrice: i.oldPrice == null ? null : Number(i.oldPrice),
     details: i.details,
     images: Array.isArray(i.images) ? (i.images as string[]) : [],
+    videos: Array.isArray(i.videos) ? (i.videos as string[]) : [],
     link: i.link,
     stockNote: i.stockNote,
     active: i.active,

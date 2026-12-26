@@ -547,3 +547,10 @@ Tuvia has no phone line provider yet (2026-12-23) and asked for a phone call set
   An old customer is switched off for AI as before. If the check can't run (for example, the Meta permission is pending), the AI stays quiet for that message and tries again next time. A confirmed new customer is checked only once (`SupportConversation.customerCheckedAt`, migration `20261224180000_support_customer_check`, additive).
 - **Remaining gap**: WhatsApp has no API to read chat history from the WhatsApp Business phone app. A customer who only ever chatted on the phone, and never through the hub or the old WhatsApp inbox, still looks new.
 - **Photo viewer**: chat photos open in a full-screen viewer (native `<dialog>`, Esc or backdrop closes, arrow keys or buttons move between the chat's photos, download button) instead of a new tab.
+
+## 20. Catalog photo and video uploads (2026-12-26)
+
+- **Product form**: photos (up to 4) and videos (up to 2) are uploaded from the device. Photo links and the CSV `images` column keep working. Photos are converted in the browser to JPEG, at most 1600 px, so WebP and large phone photos also work on WhatsApp. Videos must be MP4 (H.264), at most 16 MB; the server checks the content, not the file name.
+- **Storage**: `CatalogMedia` plus 1 MB pieces in `CatalogMediaChunk` (MySQL). D6 ("no copies on disk") is about customer chat media and is unchanged. Uploads that no catalog item uses are deleted after a day, when the next upload starts. Old chats that showed a deleted file then show it as unavailable.
+- **API** (`support.ai.configure`): `POST /api/support/catalog/media` starts an upload, `PUT .../[id]?index=n` sends a piece, `POST .../[id]` finishes it. `GET /catalog-media/[file]` is public and supports byte ranges.
+- **AI**: new tool `send_product_video` sends one video after the text reply, only when the customer asks for a video. It is not offered when product photos are set to "never".

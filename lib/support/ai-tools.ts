@@ -6,6 +6,7 @@ import type { EffectiveAiSettings } from "@/lib/support/ai-config";
 import { isOrderTool, orderToolDefs, runOrderTool } from "@/lib/support/ai-order-tools";
 import type { LeadFieldDef } from "@/lib/support/orders";
 import { rankCatalogItems } from "@/lib/support/catalog-search";
+import { absoluteMediaUrl } from "@/lib/support/catalog-media-path";
 import { isTicketReason, type TicketReason } from "@/lib/support/tickets";
 
 /** What the tools are allowed to touch: one organization, one page/number, one conversation (spec §5.3). */
@@ -15,6 +16,7 @@ export type ToolState = {
   prices: number[];
   charges: number[];
   images: string[];
+  videos: string[];
   handoff: string | null;
   detailsSaved: boolean;
   // Phase 4 (orders and tickets)
@@ -31,7 +33,7 @@ export type ToolState = {
 };
 
 export function newToolState(profile: BusinessProfile | null, leadFields: LeadFieldDef[]): ToolState {
-  return { prices: [], charges: chargesOf(profile), images: [], handoff: null, detailsSaved: false, leadFields, lead: {}, exact: [], orderConfirmation: null, orderId: null, handoffCategory: null, ticketCreated: false };
+  return { prices: [], charges: chargesOf(profile), images: [], videos: [], handoff: null, detailsSaved: false, leadFields, lead: {}, exact: [], orderConfirmation: null, orderId: null, handoffCategory: null, ticketCreated: false };
 }
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -41,7 +43,19 @@ export function catalogScope(scope: Pick<ToolScope, "organizationId" | "socialAc
 }
 
 export function imagesOf(item: Pick<CatalogItem, "images">): string[] {
-  return (Array.isArray(item.images) ? item.images : []).filter((u): u is string => typeof u === "string" && u.startsWith("https://")).slice(0, 4);
+  return httpsMedia(item.images).slice(0, 4);
+}
+
+export function videosOf(item: Pick<CatalogItem, "videos">): string[] {
+  return httpsMedia(item.videos);
+}
+
+/** Meta downloads catalog media by link, so uploads get the hub's own address in front. */
+function httpsMedia(raw: unknown): string[] {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((u): u is string => typeof u === "string")
+    .map(absoluteMediaUrl)
+    .filter((u) => u.startsWith("https://"));
 }
 
 export function chargesOf(profile: BusinessProfile | null): number[] {
@@ -85,6 +99,11 @@ export function toolDefs(settings: EffectiveAiSettings, leadFields: LeadFieldDef
       description: "Send catalog photos of products to the customer after your text reply." + (settings.photoPolicy === "WHEN_ASKED" ? " Only when the customer asks for pictures." : ""),
       parameters: { type: "object", properties: { item_ids: { type: "array", items: { type: "string" }, description: "Catalog item ids from search_catalog" } }, required: ["item_ids"] },
     });
+    defs.push({
+      name: "send_product_video",
+      description: "Send the catalog video of one product to the customer after your text reply. Only when the customer asks for a video and search_catalog shows the item has one.",
+      parameters: { type: "object", properties: { item_id: { type: "string", description: "Catalog item id from search_catalog" } }, required: ["item_id"] },
+    });
   }
   return defs;
 }
@@ -113,6 +132,7 @@ export async function runTool(name: string, args: Record<string, unknown>, scope
             stock_note: i.stockNote,
             link: i.link,
             photos: imagesOf(i).length,
+            videos: videosOf(i).length,
           })),
         }),
       };
@@ -157,6 +177,14 @@ export async function runTool(name: string, args: Record<string, unknown>, scope
       const items = await prisma.catalogItem.findMany({ where: { AND: [catalogScope(scope), { id: { in: ids } }] } });
       for (const i of items) for (const url of imagesOf(i)) if (state.images.length < 4 && !state.images.includes(url)) state.images.push(url);
       return { content: JSON.stringify({ queued: state.images.length, note: state.images.length ? "Photos will be sent after your text." : "These items have no photos." }) };
+    }
+    if (name === "send_product_video") {
+      if (settings.photoPolicy === "NEVER_LINK") return { content: JSON.stringify({ sent: false, instruction: "Videos are not sent; share the product link instead." }) };
+      const id = typeof args.item_id === "string" ? args.item_id : "";
+      const item = await prisma.catalogItem.findFirst({ where: { AND: [catalogScope(scope), { id }] } });
+      // One video per reply: they are large, and a customer rarely wants more at once.
+      state.videos = item ? videosOf(item).slice(0, 1) : [];
+      return { content: JSON.stringify({ queued: state.videos.length, note: state.videos.length ? "The video will be sent after your text." : "This item has no video." }) };
     }
     if (isOrderTool(name)) return await runOrderTool(name, args, scope, settings, profile, state);
     return { content: JSON.stringify({ error: "Unknown tool" }), isError: true };

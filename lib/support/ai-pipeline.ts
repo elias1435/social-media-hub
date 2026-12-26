@@ -29,7 +29,7 @@ export type PipelineInput = {
 export type InlineImage = { mime: string; data: string };
 
 export type PipelineResult =
-  | { kind: "reply"; text: string; images: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null; handoffCategory?: TicketReason | null; ticketCreated?: boolean; orderId?: string | null }
+  | { kind: "reply"; text: string; images: string[]; videos: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null; handoffCategory?: TicketReason | null; ticketCreated?: boolean; orderId?: string | null }
   | { kind: "pause"; reason: "UNKNOWN_IMAGE"; note: string };
 
 const MAX_ROUNDS = 5;
@@ -118,7 +118,7 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
     if (unknown.length) {
       if (settings.unknownImageAction === "PAUSE_TICKET") return { kind: "pause", reason: "UNKNOWN_IMAGE", note: unknown.join("; ") };
       if (settings.unknownImageAction === "CUSTOM") {
-        return { kind: "reply", text: settings.unknownImageMessage?.trim() || HANDOFF_MESSAGE[language], images: [], handoff: null, provider: "template", model: "unknown-image message", guardrail: null };
+        return { kind: "reply", text: settings.unknownImageMessage?.trim() || HANDOFF_MESSAGE[language], images: [], videos: [], handoff: null, provider: "template", model: "unknown-image message", guardrail: null };
       }
       notes.push(`[The customer sent a photo that does not match any catalog item (${unknown.join("; ")}). Ask what they are looking for. Do not guess a product or a price.]`);
     }
@@ -176,6 +176,7 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
     state.handoff = state.handoff ?? "AI reply mentioned an unverified price";
     state.handoffCategory = state.handoffCategory ?? "AI_UNANSWERED";
     state.images = [];
+    state.videos = [];
   }
   if (!text) {
     text = HANDOFF_MESSAGE[language];
@@ -184,5 +185,5 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
   }
   if (text.length > MAX_REPLY_CHARS && !state.orderConfirmation) text = text.slice(0, MAX_REPLY_CHARS - 1).trimEnd() + "…";
   const handoffCategory = state.handoff ? (state.handoffCategory ?? (guardrail || !used ? "AI_UNANSWERED" : "HUMAN_REQUEST")) : null;
-  return { kind: "reply", text, images: state.images, handoff: state.handoff, provider: used?.label ?? "", model: used?.model ?? "", guardrail, handoffCategory, ticketCreated: state.ticketCreated, orderId: state.orderId };
+  return { kind: "reply", text, images: state.images, videos: state.videos, handoff: state.handoff, provider: used?.label ?? "", model: used?.model ?? "", guardrail, handoffCategory, ticketCreated: state.ticketCreated, orderId: state.orderId };
 }

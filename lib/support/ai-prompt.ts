@@ -36,7 +36,7 @@ export function buildSystemPrompt(args: { settings: EffectiveAiSettings; profile
   ];
   if (s.photoPolicy === "ALWAYS") lines.push("9. When you recommend products that have photos, call send_product_images for them.");
   else if (s.photoPolicy === "WHEN_ASKED") lines.push("9. Send product photos (send_product_images) only when the customer asks for pictures.");
-  else lines.push("9. Never send photos; share the product link when the customer wants to see a product.");
+  else lines.push("9. Never send photos or videos; share the product link when the customer wants to see a product.");
   lines.push(
     "",
     "Taking an order:",
