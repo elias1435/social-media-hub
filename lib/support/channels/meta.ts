@@ -186,14 +186,14 @@ export function isMetaCdnUrl(raw: string): boolean {
   }
 }
 
-/** Sends an image by public https URL through the Send API (Meta downloads it). */
-export async function sendMetaImageUrl(pageId: string, token: string, recipientId: string, url: string): Promise<string> {
+/** Sends an image or video by public https URL through the Send API (Meta downloads it). */
+export async function sendMetaMediaUrl(pageId: string, token: string, recipientId: string, kind: "image" | "video", url: string): Promise<string> {
   const res = await fetch(`${GRAPH}/${encodeURIComponent(pageId)}/messages`, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { url, is_reusable: true } } } }),
+    body: JSON.stringify({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { attachment: { type: kind, payload: { url, is_reusable: true } } } }),
     cache: "no-store",
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(kind === "video" ? 60000 : 30000),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.message_id) throw classify(data.error);

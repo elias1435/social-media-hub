@@ -5,6 +5,7 @@ import { getSupportAccess, SUPPORT_PERMISSIONS } from "@/lib/support/permissions
 import { fail, forbidden } from "@/lib/support/http";
 import { resolveScope } from "@/lib/support/ai-scope";
 import { csvToRecords, MAX_CATALOG_ITEMS, parseCatalogInput } from "@/lib/support/catalog";
+import { missingCatalogMedia } from "@/lib/support/catalog-media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
     if ("error" in parsed) errors.push({ row: i + 2, error: parsed.error });
     else rows.push({ ...(parsed.data as object), organizationId: access.organizationId, socialAccountId: scope.socialAccountId } as Prisma.CatalogItemCreateManyInput);
   });
+  if (await missingCatalogMedia(access.organizationId, rows)) return fail("An uploaded photo in the images column no longer exists. Use an https:// link instead.");
   if (b.dryRun === true || errors.length) return NextResponse.json({ ok: !errors.length, valid: rows.length, errors: errors.slice(0, 50), unknownHeaders, imported: 0 }, { status: errors.length ? 400 : 200 });
   await prisma.catalogItem.createMany({ data: rows });
   await prisma.activityLog.create({ data: { organizationId: access.organizationId, actorUserId: access.userId, action: "SUPPORT_CATALOG_IMPORTED", entityType: "CatalogItem", entityId: scope.socialAccountId ?? "org", details: { rows: rows.length } } }).catch(() => null);

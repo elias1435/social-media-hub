@@ -3,7 +3,7 @@ import type { SupportConversation, SupportSenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptToken } from "@/lib/meta-connection";
 import { sendMedia, sendMediaLink, sendTemplate, sendText, uploadMedia, type WaMediaKind } from "@/lib/whatsapp";
-import { sendMetaAttachment, sendMetaImageUrl, sendMetaText } from "@/lib/support/channels/meta";
+import { sendMetaAttachment, sendMetaMediaUrl, sendMetaText } from "@/lib/support/channels/meta";
 import { ingestMessage, type SupportAttachment } from "@/lib/support/ingest";
 import { isWindowOpen } from "@/lib/support/window";
 
@@ -11,7 +11,8 @@ export type OutboundPayload =
   | { kind: "text"; text: string }
   | { kind: "file"; file: Blob; filename: string; caption?: string }
   | { kind: "template"; name: string; language: string; params: string[]; preview: string }
-  | { kind: "image_url"; url: string };
+  | { kind: "image_url"; url: string }
+  | { kind: "video_url"; url: string };
 
 export class SendError extends Error {
   constructor(message: string, public status: number, public code?: string) {
@@ -70,10 +71,11 @@ export async function sendOnConversation(
       type = "template";
       body = payload.preview;
       externalId = (await sendTemplate(account.externalAccountId, token, to, payload.name, payload.language, payload.params)).messages?.[0]?.id;
-    } else if (payload.kind === "image_url") {
-      type = "image";
-      externalId = (await sendMediaLink(account.externalAccountId, token, to, "image", payload.url)).messages?.[0]?.id;
-      attachments = [{ kind: "image", url: payload.url }];
+    } else if (payload.kind === "image_url" || payload.kind === "video_url") {
+      const kind = payload.kind === "video_url" ? "video" : "image";
+      type = kind;
+      externalId = (await sendMediaLink(account.externalAccountId, token, to, kind, payload.url)).messages?.[0]?.id;
+      attachments = [{ kind, url: payload.url }];
     } else {
       const k = attachmentKind(payload.file.type);
       const waKind: WaMediaKind = k === "file" ? "document" : k;
@@ -117,10 +119,11 @@ export async function sendOnConversation(
         const captionId = await sendMetaText(account.externalAccountId, token, recipient, payload.caption);
         await store(conversation, captionId, "text", payload.caption, null, sender);
       }
-    } else if (payload.kind === "image_url") {
-      externalId = await sendMetaImageUrl(account.externalAccountId, token, recipient, payload.url);
-      type = "image";
-      attachments = [{ kind: "image", url: payload.url }];
+    } else if (payload.kind === "image_url" || payload.kind === "video_url") {
+      const kind = payload.kind === "video_url" ? "video" : "image";
+      externalId = await sendMetaMediaUrl(account.externalAccountId, token, recipient, kind, payload.url);
+      type = kind;
+      attachments = [{ kind, url: payload.url }];
     }
   } else {
     throw new SendError("This channel is not available yet.", 400);

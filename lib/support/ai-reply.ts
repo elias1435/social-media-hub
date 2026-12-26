@@ -196,6 +196,13 @@ async function answer(conversationId: string): Promise<{ outcome: RunOutcome; sn
       console.warn("[ai] product photo not sent", e instanceof Error ? e.message : e);
     }
   }
+  for (const url of result.videos) {
+    try {
+      await sendOnConversation(fresh, { kind: "video_url", url }, { type: "AI", ai });
+    } catch (e) {
+      console.warn("[ai] product video not sent", e instanceof Error ? e.message : e);
+    }
+  }
   if (result.guardrail) {
     await prisma.activityLog
       .create({ data: { organizationId: conv.organizationId, action: "SUPPORT_AI_GUARDRAIL_BLOCKED", entityType: "SupportConversation", entityId: conv.id, details: { unverifiedAmounts: result.guardrail, provider: result.provider, model: result.model } } })

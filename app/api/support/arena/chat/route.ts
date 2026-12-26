@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     const tested = await prisma.activityLog.findFirst({ where: { organizationId: access.organizationId, action: "SUPPORT_ARENA_TESTED" }, select: { id: true } });
     if (!tested) await prisma.activityLog.create({ data: { organizationId: access.organizationId, actorUserId: access.userId, action: "SUPPORT_ARENA_TESTED", entityType: "SocialAccount", entityId: account.id, details: {} } }).catch(() => null);
     if (result.kind === "pause") return NextResponse.json({ kind: "pause", note: result.note, at: now.toISOString() });
-    return NextResponse.json({ kind: "reply", text: result.text, images: result.images, handoff: result.handoff, provider: result.provider, model: result.model, guardrail: result.guardrail, at: now.toISOString() });
+    return NextResponse.json({ kind: "reply", text: result.text, images: result.images, videos: result.videos, handoff: result.handoff, provider: result.provider, model: result.model, guardrail: result.guardrail, at: now.toISOString() });
   } catch (e) {
     const message = e instanceof AiProviderError || e instanceof Error ? e.message : "The AI did not answer";
     return fail(message.slice(0, 300), 502);

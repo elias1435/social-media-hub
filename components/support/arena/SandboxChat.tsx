@@ -9,7 +9,7 @@ export type ArenaAccount = { id: string; name: string; channel: "FACEBOOK" | "WH
 
 type Bubble =
   | { from: "customer"; text: string; image?: string; voice?: boolean }
-  | { from: "ai"; text: string; images: string[]; handoff: string | null; guardrail: boolean; provider: string; model: string }
+  | { from: "ai"; text: string; images: string[]; videos: string[]; handoff: string | null; guardrail: boolean; provider: string; model: string }
   | { from: "system"; text: string };
 
 function readAsBase64(file: Blob): Promise<string> {
@@ -63,7 +63,7 @@ export default function SandboxChat({ account, isAdmin }: { account: ArenaAccoun
       return;
     }
     if (json.kind === "pause") setBubbles([...next, { from: "system", text: `${T.pause}: ${json.note}` }]);
-    else setBubbles([...next, { from: "ai", text: json.text, images: json.images ?? [], handoff: json.handoff, guardrail: Boolean(json.guardrail), provider: json.provider, model: json.model }]);
+    else setBubbles([...next, { from: "ai", text: json.text, images: json.images ?? [], videos: json.videos ?? [], handoff: json.handoff, guardrail: Boolean(json.guardrail), provider: json.provider, model: json.model }]);
   }
 
   function sendText(value: string) {
@@ -158,6 +158,9 @@ export default function SandboxChat({ account, isAdmin }: { account: ArenaAccoun
                   ))}
                 </div>
               )}
+              {b.videos.map((src) => (
+                <video key={src} src={src} controls preload="metadata" className="max-h-40 rounded-lg" />
+              ))}
               {b.guardrail && <p className="text-[11px] text-amber-700">{T.guardrail}</p>}
               {b.handoff && (
                 <p className="flex items-center gap-1 text-[11px] text-amber-700">
