@@ -32,7 +32,8 @@ export type PipelineResult =
   | { kind: "reply"; text: string; images: string[]; videos: string[]; handoff: string | null; provider: string; model: string; guardrail: number[] | null; handoffCategory?: TicketReason | null; ticketCreated?: boolean; orderId?: string | null }
   | { kind: "pause"; reason: "UNKNOWN_IMAGE"; note: string };
 
-const MAX_ROUNDS = 5;
+// search_catalog, get_price, lead details, quote and order can all happen in one turn.
+const MAX_ROUNDS = 7;
 const MAX_REPLY_CHARS = 1800;
 
 function attachmentsOf(m: Pick<SupportMessage, "attachments">): SupportAttachment[] {
@@ -66,7 +67,7 @@ async function recognizeImages(input: PipelineInput, images: Array<SupportAttach
     }
     const description = typeof parsed.description === "string" ? parsed.description.slice(0, 300) : "a photo";
     const item = typeof parsed.match_id === "string" ? items.find((i) => i.id === parsed.match_id) : undefined;
-    if (item) matched.push(`[The customer sent a photo that matches catalog item "${item.name}" (id ${item.id}). Photo: ${description}]`);
+    if (item) matched.push(`[The customer sent a photo that matches catalog item "${item.name}" (id ${item.id}). Photo: ${description}. A photo does not show the exact size, weight or GSM: ask for those before giving a price.]`);
     else unknown.push(description);
   }
   return { matched, unknown };
@@ -135,7 +136,10 @@ export async function runAiPipeline(input: PipelineInput): Promise<PipelineResul
   const system = buildSystemPrompt({ settings, profile, channel: input.channel, language, timezone: input.cfg.timezone, customerName: input.customerName });
   const leadFields = await loadLeadFields(input.scope.organizationId);
   const tools = toolDefs(settings, leadFields);
-  const state = newToolState(profile, leadFields);
+  const state = newToolState(profile, leadFields, [
+    ...input.history.map((m) => ({ from: m.direction === "IN" ? ("customer" as const) : ("us" as const), text: m.body ?? "" })),
+    { from: "customer" as const, text: customerText },
+  ]);
   let chain: AiCandidate[] = await resolveCandidates("chat_reply", input.scope.organizationId, input.scope.socialAccountId);
   let text = "";
   let used: AiCandidate | null = null;

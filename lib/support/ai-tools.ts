@@ -5,6 +5,8 @@ import type { AiToolDef } from "@/lib/ai/types";
 import type { EffectiveAiSettings } from "@/lib/support/ai-config";
 import { isOrderTool, orderToolDefs, runOrderTool } from "@/lib/support/ai-order-tools";
 import type { LeadFieldDef } from "@/lib/support/orders";
+import { extractAmounts } from "@/lib/ai/guardrails";
+import { groupProducts, narrow, optionsOf, unconfirmed, type ChatLine, type Variant } from "@/lib/support/catalog-options";
 import { rankCatalogItems } from "@/lib/support/catalog-search";
 import { absoluteMediaUrl } from "@/lib/support/catalog-media-path";
 import { isTicketReason, type TicketReason } from "@/lib/support/tickets";
@@ -13,6 +15,10 @@ import { isTicketReason, type TicketReason } from "@/lib/support/tickets";
 export type ToolScope = { organizationId: string; socialAccountId: string; conversationId: string | null; sandbox: boolean };
 
 export type ToolState = {
+  /** The conversation so far, to check that the customer really chose the size/color the AI asks a price for. */
+  chat: ChatLine[];
+  /** Catalog items whose price was given this turn. Only these can be quoted or ordered. */
+  priced: Set<string>;
   prices: number[];
   charges: number[];
   images: string[];
@@ -32,9 +38,14 @@ export type ToolState = {
   ticketCreated: boolean;
 };
 
-export function newToolState(profile: BusinessProfile | null, leadFields: LeadFieldDef[]): ToolState {
-  return { prices: [], charges: chargesOf(profile), images: [], videos: [], handoff: null, detailsSaved: false, leadFields, lead: {}, exact: [], orderConfirmation: null, orderId: null, handoffCategory: null, ticketCreated: false };
+export function newToolState(profile: BusinessProfile | null, leadFields: LeadFieldDef[], chat: ChatLine[] = []): ToolState {
+  return { chat, priced: new Set(), prices: [], charges: chargesOf(profile), images: [], videos: [], handoff: null, detailsSaved: false, leadFields, lead: {}, exact: [], orderConfirmation: null, orderId: null, handoffCategory: null, ticketCreated: false };
 }
+
+const MAX_PRODUCTS = 6;
+const MAX_LISTED = 20;
+// Leaves room for an order with several different items. Every size and color still needs the customer's own choice.
+const MAX_PRICES = 10;
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -66,8 +77,20 @@ export function toolDefs(settings: EffectiveAiSettings, leadFields: LeadFieldDef
   const defs: AiToolDef[] = [
     {
       name: "search_catalog",
-      description: "Search the business's products/services. The ONLY source of prices. Call it before mentioning any product, price or availability.",
+      description: "Search the business's products/services and see which sizes, weights and colors each one has. Call it before mentioning any product or availability. It does not return prices: use get_price once the customer has chosen.",
       parameters: { type: "object", properties: { query: { type: "string", description: "Keywords from the customer's message (any language). Empty to list popular items." } }, required: ["query"] },
+    },
+    {
+      name: "get_price",
+      description: "The ONLY source of prices. Gives the price of one exact product after the customer has chosen every option it has (size, GSM, color…). Pass only what the customer said or confirmed, never a guess. If something is still open, it returns the remaining options to ask about.",
+      parameters: {
+        type: "object",
+        properties: {
+          product: { type: "string", description: "Product name exactly as in search_catalog" },
+          choices: { type: "array", items: { type: "string" }, description: "The customer's choices, written as in the options of search_catalog, e.g. [\"20x24 inch\", \"300 GSM\"]. Empty when the product has no options." },
+        },
+        required: ["product", "choices"],
+      },
     },
     {
       name: "get_business_info",
@@ -97,15 +120,73 @@ export function toolDefs(settings: EffectiveAiSettings, leadFields: LeadFieldDef
     defs.push({
       name: "send_product_images",
       description: "Send catalog photos of products to the customer after your text reply." + (settings.photoPolicy === "WHEN_ASKED" ? " Only when the customer asks for pictures." : ""),
-      parameters: { type: "object", properties: { item_ids: { type: "array", items: { type: "string" }, description: "Catalog item ids from search_catalog" } }, required: ["item_ids"] },
+      parameters: { type: "object", properties: { item_ids: { type: "array", items: { type: "string" }, description: "photo_item_id from search_catalog, or item_id from get_price" } }, required: ["item_ids"] },
     });
     defs.push({
       name: "send_product_video",
       description: "Send the catalog video of one product to the customer after your text reply. Only when the customer asks for a video and search_catalog shows the item has one.",
-      parameters: { type: "object", properties: { item_id: { type: "string", description: "Catalog item id from search_catalog" } }, required: ["item_id"] },
+      parameters: { type: "object", properties: { item_id: { type: "string", description: "video_item_id from search_catalog, or item_id from get_price" } }, required: ["item_id"] },
     });
   }
   return defs;
+}
+
+/** The price of one exact variant, or what the customer still has to choose. */
+async function getPrice(args: Record<string, unknown>, scope: ToolScope, state: ToolState) {
+  const wanted = typeof args.product === "string" ? args.product : "";
+  const choices = (Array.isArray(args.choices) ? args.choices : []).filter((c): c is string => typeof c === "string" && Boolean(c.trim())).slice(0, 10);
+  const all = await prisma.catalogItem.findMany({ where: catalogScope(scope), orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+  const products = groupProducts(all);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const byName = products.find((p) => same(p.product, wanted));
+  // The model may pass the full row name ("Geo Bag 20x24 inch, 300 GSM") as the product.
+  const byRow = byName ? undefined : products.find((p) => p.variants.some((v) => same(v.item.name, wanted)));
+  const product = byName ?? byRow;
+  if (!product) return { price: null, note: "Unknown product. Use the product name exactly as in search_catalog.", similar: groupProducts(rankCatalogItems(all, wanted)).slice(0, MAX_PRODUCTS).map((p) => p.product) };
+  if (byRow) choices.unshift(wanted);
+
+  const { variants: left, unknown } = narrow(product.variants, choices);
+  if (unknown.length) {
+    return { price: null, not_available: unknown, options: optionsOf(left), note: "These choices are not in the catalog together with the others. Say so, and offer the options that exist or say the team will confirm. Do not quote a price." };
+  }
+  const variant = single(left, scope);
+  if (!variant) {
+    const options = optionsOf(left);
+    if (!Object.keys(options).length) return { price: null, note: "The catalog has different prices for this item. Say the team will confirm the price, ask for the phone number and call handoff_to_human." };
+    return { price: null, still_to_choose: options, ...(left.length <= 10 ? { matching: left.map((v) => v.item.name) } : {}), note: "Ask the customer for what is still open in one short question. Do not call get_price for each option." };
+  }
+  const guessed = unconfirmed(product.variants, variant, choices, state.chat);
+  if (guessed.length) {
+    return { price: null, not_confirmed: guessed, options: optionsOf(product.variants), note: "The customer has not chosen this yet. Ask which one they want. If you understood it from their words, ask them to confirm that one value." };
+  }
+  const item = variant.item;
+  if (!state.priced.has(item.id) && state.priced.size >= MAX_PRICES) {
+    return { price: null, note: "Enough prices for one reply. Give the ones you have and ask which one the customer wants." };
+  }
+  state.priced.add(item.id);
+  state.prices.push(Number(item.price));
+  if (item.oldPrice != null) state.prices.push(Number(item.oldPrice));
+  return {
+    item_id: item.id,
+    name: item.name,
+    currency: "BDT (৳)",
+    price: Number(item.price),
+    old_price: num(item.oldPrice),
+    details: item.details?.slice(0, 600) ?? null,
+    stock_note: item.stockNote,
+    link: item.link,
+    photos: imagesOf(item).length,
+    videos: videosOf(item).length,
+    note: "Name the product with its size and color next to the price, so the customer can see it is the right one.",
+  };
+}
+
+/** One row, also when the same item is in the catalog twice (imported twice, or also set for this page/number). */
+function single(left: Variant<CatalogItem>[], scope: ToolScope): Variant<CatalogItem> | null {
+  if (new Set(left.map((v) => v.item.name.trim().toLowerCase())).size > 1) return null;
+  const own = left.filter((v) => v.item.socialAccountId === scope.socialAccountId);
+  const rows = own.length ? own : left;
+  return new Set(rows.map((v) => `${v.item.price}|${v.item.oldPrice}`)).size === 1 ? rows[0] : null;
 }
 
 /** Runs one tool call. Returns JSON text for the model; never throws. */
@@ -114,29 +195,33 @@ export async function runTool(name: string, args: Record<string, unknown>, scope
     if (name === "search_catalog") {
       const query = typeof args.query === "string" ? args.query : "";
       const all = await prisma.catalogItem.findMany({ where: catalogScope(scope), orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
-      const items = rankCatalogItems(all, query).slice(0, Math.max(3, Math.min(10, settings.maxProductsPerReply * 2)));
-      for (const i of items) {
-        state.prices.push(Number(i.price));
-        if (i.oldPrice != null) state.prices.push(Number(i.oldPrice));
-      }
-      if (!items.length) return { content: JSON.stringify({ items: [], note: "No matching item. Do not guess a product or a price: say the team will confirm and ask for their phone number." }) };
+      const found = groupProducts(rankCatalogItems(all, query));
+      if (!found.length) return { content: JSON.stringify({ products: [], note: "No matching item. Do not guess a product or a price: say the team will confirm and ask for their phone number." }) };
+      if (!query.trim()) return { content: JSON.stringify({ products: found.slice(0, MAX_LISTED).map((p) => p.product), note: "Search for one of these to see its options." }) };
+      // Options come from every row of the product, not only from the rows that matched the query.
+      const products = groupProducts(all);
+      const complete = found.slice(0, MAX_PRODUCTS).map((f) => products.find((p) => p.variants.some((v) => v.item.id === f.variants[0].item.id)) ?? f);
       return {
         content: JSON.stringify({
-          currency: "BDT (৳)",
-          items: items.map((i) => ({
-            id: i.id,
-            name: i.name,
-            price: Number(i.price),
-            old_price: num(i.oldPrice),
-            details: i.details?.slice(0, 600) ?? null,
-            stock_note: i.stockNote,
-            link: i.link,
-            photos: imagesOf(i).length,
-            videos: videosOf(i).length,
-          })),
+          products: complete.map((p) => {
+            const rows = p.variants.map((v) => v.item);
+            const example = rows[0];
+            // Free text can hold an amount; prices are only given by get_price.
+            const details = example.details && !extractAmounts(example.details).length ? example.details.slice(0, 400) : null;
+            return {
+              product: p.product,
+              options: optionsOf(p.variants),
+              example: { name: example.name, details },
+              link: example.link,
+              photo_item_id: rows.find((i) => imagesOf(i).length)?.id ?? null,
+              video_item_id: rows.find((i) => videosOf(i).length)?.id ?? null,
+            };
+          }),
+          note: "No prices here. If the customer has not named the product and every option, ask for what is missing in one short question. Then call get_price.",
         }),
       };
     }
+    if (name === "get_price") return { content: JSON.stringify(await getPrice(args, scope, state)) };
     if (name === "get_business_info") {
       state.charges.push(...chargesOf(profile));
       if (!profile) return { content: JSON.stringify({ note: "No business information has been set up. Say the team will confirm." }) };
