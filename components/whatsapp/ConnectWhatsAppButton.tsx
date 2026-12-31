@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import SignupHelpDialog, { type SignupFailure } from "./SignupHelpDialog";
+import { SIGNUP_TEXT as T } from "./signup-help";
 
 declare global {
   interface Window {
@@ -18,6 +20,16 @@ export default function ConnectWhatsAppButton({ appId, configId }: { appId: stri
   const signup = useRef<{ wabaId?: string; phoneNumberId?: string }>({});
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<SignupFailure | null>(null);
+  // Set once Meta has reported a reason, so the login callback does not replace it with a generic one.
+  const reported = useRef(false);
+
+  const fail = useCallback((f: SignupFailure) => {
+    setBusy(false);
+    setStatus("");
+    setFailure(f);
+  }, []);
+  const closeHelp = useCallback(() => setFailure(null), []);
 
   useEffect(() => {
     if (!document.getElementById("facebook-jssdk")) {
@@ -38,12 +50,17 @@ export default function ConnectWhatsAppButton({ appId, configId }: { appId: stri
         if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
         if (String(data.event).startsWith("FINISH")) {
           signup.current = { wabaId: data.data?.waba_id, phoneNumberId: data.data?.phone_number_id };
-        } else if (data.event === "CANCEL") {
-          setStatus("Signup cancelled" + (data.data?.current_step ? " at " + data.data.current_step : "") + ".");
-          setBusy(false);
-        } else if (data.event === "ERROR") {
-          setStatus(data.data?.error_message ?? "Signup error.");
-          setBusy(false);
+        } else if (data.event === "CANCEL" || data.event === "ERROR") {
+          // Meta sends errors as CANCEL too, with error_message and error_code instead of current_step.
+          const d = data.data ?? {};
+          // Closing the window after an error sends a second CANCEL without the reason: keep the first.
+          if (!d.error_message && reported.current) return;
+          reported.current = true;
+          fail({
+            message: d.error_message ? String(d.error_message) : T.cancelled,
+            code: d.error_code ? String(d.error_code) : undefined,
+            step: d.current_step ? String(d.current_step) : undefined,
+          });
         }
       } catch {
         // ignore non-JSON messages
@@ -51,20 +68,24 @@ export default function ConnectWhatsAppButton({ appId, configId }: { appId: stri
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [appId]);
+  }, [appId, fail]);
 
   const finish = async (code: string) => {
     const { wabaId, phoneNumberId } = signup.current;
     if (!wabaId) {
-      setBusy(false);
-      setStatus("Signup finished without WhatsApp account details.");
+      if (!reported.current) fail({ message: T.noDetails });
       return;
     }
     const res = await fetch("/api/whatsapp/connect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code, wabaId, phoneNumberId }),
-    });
+    }).catch(() => null);
+    if (!res) {
+      setBusy(false);
+      setStatus(T.network);
+      return;
+    }
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
@@ -77,18 +98,19 @@ export default function ConnectWhatsAppButton({ appId, configId }: { appId: stri
 
   const launch = () => {
     if (!window.FB) {
-      setStatus("Facebook SDK is still loading, try again.");
+      setStatus(T.sdkLoading);
       return;
     }
     setBusy(true);
-    setStatus("Complete the steps in the Meta window.");
+    setFailure(null);
+    reported.current = false;
+    setStatus(T.continueInMeta);
     signup.current = {};
     window.FB.login(
       (response: any) => {
         const code = response?.authResponse?.code;
         if (!code) {
-          setBusy(false);
-          setStatus("No authorization code returned.");
+          if (!reported.current) fail({ message: T.cancelled });
           return;
         }
         // The FINISH postMessage can arrive just after this callback.
@@ -114,6 +136,8 @@ export default function ConnectWhatsAppButton({ appId, configId }: { appId: stri
         {busy ? "Connecting..." : "+ Add Number"}
       </button>
       {status && <p className="max-w-xs text-right text-xs text-slate-500">{status}</p>}
+      <button type="button" onClick={() => setFailure({})} className="text-xs font-semibold text-blue-600 hover:underline">{T.helpLink}</button>
+      {failure && <SignupHelpDialog failure={failure} onClose={closeHelp} onRetry={launch} />}
     </div>
   );
 }
