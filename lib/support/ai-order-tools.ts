@@ -28,7 +28,7 @@ export function orderToolDefs(leadFields: LeadFieldDef[]): AiToolDef[] {
       parameters: {
         type: "object",
         properties: {
-          items: { type: "array", items: { type: "object", properties: { item_id: { type: "string", description: "Catalog item id from search_catalog" }, quantity: { type: "number" } }, required: ["item_id", "quantity"] } },
+          items: { type: "array", items: { type: "object", properties: { item_id: { type: "string", description: "item_id from get_price" }, quantity: { type: "number" } }, required: ["item_id", "quantity"] } },
           delivery_zone: { type: "string", enum: ["inside", "outside"], description: "inside = inside the city (e.g. inside Dhaka), outside = outside the city" },
         },
         required: ["items"],
@@ -121,7 +121,9 @@ export async function runOrderTool(name: string, args: Record<string, unknown>, 
 
   if (name === "quote_order" || name === "create_order") {
     const items = parseItems(args.items);
-    if (!items.length) return { content: JSON.stringify({ error: "No items. Use catalog item ids from search_catalog." }), isError: true };
+    if (!items.length) return { content: JSON.stringify({ error: "No items. Use the item_id from get_price." }), isError: true };
+    // Only exact items: the size and color must have been settled with get_price in this turn.
+    if (items.some((i) => !state.priced.has(i.id))) return { content: JSON.stringify({ error: "Call get_price first for each item, with the size and color the customer chose, and use its item_id." }), isError: true };
     const zone = zoneOf(args.delivery_zone);
     const quote = await quoteCatalogItems({ organizationId: scope.organizationId, socialAccountId: scope.socialAccountId }, items.map((i) => ({ id: i.id, quantity: i.quantity })), profile, zone);
     if (quote.missing.length || !quote.lines.length) return { content: JSON.stringify({ error: "Some items are not in the catalog. Search again; do not guess.", unknown_ids: quote.missing }), isError: true };

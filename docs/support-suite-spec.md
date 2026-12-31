@@ -318,7 +318,7 @@ New keys, inserted with `INSERT IGNORE` in the Phase 1 migration (all keys at on
 6. Cron sweep: a targeted addition to `/api/automation/run` dispatches due `ai_reply`, `ai_summary`, `followup` jobs to `lib/support/jobs.ts` *before* the existing loop, with its own small batch, so restarts are covered within ~1 minute. Existing job kinds keep their current behaviour.
 
 ### 5.3 Guardrails (enforced in code, not only in the prompt)
-- Prices, delivery charges and totals come only from `search_catalog` / `get_business_info` tool results; `create_order`/`update_order` compute totals server-side from `CatalogItem` + `BusinessProfile`; the confirmation message is rendered from `OrderTemplate` and sent verbatim.
+- Prices, delivery charges and totals come only from `get_price` (see §21) / `get_business_info` tool results; `create_order`/`update_order` compute totals server-side from `CatalogItem` + `BusinessProfile`; the confirmation message is rendered from `OrderTemplate` and sent verbatim.
 - Post-generation check: any currency amount (`৳`, `tk`, `taka`, digits near "price/charge/delivery", Bangla digits too) in the AI's text that does not match a value present in this turn's tool results → reply is replaced with a safe "our team will confirm the price" message + ticket. Logged for review.
 - Missing info → "team will confirm", collect phone (`upsert_lead`), `create_ticket(AI_UNANSWERED)`.
 - System prompt forbids inventing policies/discounts/availability; reply in the customer's language/script (Bangla, Banglish, English) detected per turn.
@@ -554,3 +554,14 @@ Tuvia has no phone line provider yet (2026-12-23) and asked for a phone call set
 - **Storage**: `CatalogMedia` plus 1 MB pieces in `CatalogMediaChunk` (MySQL). D6 ("no copies on disk") is about customer chat media and is unchanged. Uploads that no catalog item uses are deleted after a day, when the next upload starts. Old chats that showed a deleted file then show it as unavailable.
 - **API** (`support.ai.configure`): `POST /api/support/catalog/media` starts an upload, `PUT .../[id]?index=n` sends a piece, `POST .../[id]` finishes it. `GET /catalog-media/[file]` is public and supports byte ranges.
 - **AI**: new tool `send_product_video` sends one video after the text reply, only when the customer asks for a video. It is not offered when product photos are set to "never".
+
+## 21. Specific price answers (2026-12-31)
+
+Tuvia asked that the AI confirms the product, specification and color before it gives a price, instead of listing every price. This applies to the AI Setup preview and to real chats, because both use the same pipeline.
+
+- **Products with options** (`lib/support/catalog-options.ts`): the catalog keeps one row per size/color. Rows are grouped by reading the name: "Geo Bag 20x24 inch, 300 GSM" is the product "Geo Bag" with the choices "20x24 inch" and "300 GSM". Names work best as `Product size, weight, color`. No migration.
+- **`search_catalog`** returns products and their options, never a price.
+- **`get_price`** (new) takes a product and the customer's choices. It gives a price only when exactly one row is left. Otherwise it returns what is still open.
+- **No guessing**: a number (size, GSM, gallon) or a known color must appear in the customer's own messages, or in one of our messages that names that single value ("20x24, 300 GSM?"). A list of choices from us does not count. Other words, such as a design name, are not checked.
+- **Safety net**: the price check still replaces any reply with an amount that did not come from a tool. `quote_order` and `create_order` accept only items priced in the same turn.
+- The tool loop allows 7 rounds instead of 5, because an order can now need one more step.
