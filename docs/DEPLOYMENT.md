@@ -127,3 +127,9 @@ Behaviour notes for the owner:
 - Uploads are stored in MySQL, because Hostinger replaces the app folder on every deployment. Database backups therefore include them and get larger.
 - Optional environment variable `CATALOG_MEDIA_MAX_MB` (default 500): total space for uploads. Hostinger stops all writes to a database that is over its plan limit, so keep this well below the limit shown in hPanel → Databases.
 - Uploaded files are public at `/catalog-media/<random id>.jpg|mp4`, because WhatsApp and Messenger download them by link. `AUTH_URL` must be the public https address of the hub, otherwise the AI skips uploaded photos and videos.
+
+## Modules (on or off per company)
+
+- Migration `20270102090000_organization_modules` is additive: one new table, `OrganizationModule`. No new environment variables, no new permissions. Back up the database before merging.
+- After the deploy every existing company keeps all its modules. Only the YouTube sample pages disappear from the menu, because that module is not built yet.
+- Guide: `docs/modules.md`.

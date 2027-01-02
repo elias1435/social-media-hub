@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {timingSafeEqual} from "node:crypto";
 import {prisma} from "@/lib/prisma";
 import {decryptToken,graphGet} from "@/lib/meta-connection";
+import {hasModule} from "@/lib/modules/server";
 import {notifyWorkspaceUser} from "@/lib/notifications";
 import {AI_REPLY_KIND,sweepAiReplyJobs} from "@/lib/support/ai-reply";
 import {AI_SUMMARY_KIND,sweepSummaryJobs,sweepWaitingCustomers} from "@/lib/support/summary";
@@ -22,6 +23,7 @@ type InstagramPayload={pageId:string;igId:string;caption:string;imageUrl:string;
 async function runInstagram(org:string,raw:unknown){
  const p=raw as InstagramPayload;
  if(!p||!p.pageId||!/^[0-9]+$/.test(p.igId))throw new Error("Invalid scheduled Instagram payload");
+ if(!await hasModule(org,"instagram"))throw new Error("Instagram is switched off for this company");
  const page=await prisma.socialAccount.findFirst({where:{id:p.pageId,organizationId:org,platform:"FACEBOOK",status:"CONNECTED"}});
  if(!page?.accessTokenCiphertext)throw new Error("Connected Facebook Page unavailable");
  const token=decryptToken(page.accessTokenCiphertext);

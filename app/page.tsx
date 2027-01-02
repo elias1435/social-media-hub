@@ -6,6 +6,8 @@ import AiStatusCard from "@/components/support/AiStatusCard";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { MODULE_KEYS, moduleOfPermission } from "@/lib/modules/registry";
+import { activeModules } from "@/lib/modules/server";
 import { getSupportAccess, visibleConversationWhere } from "@/lib/support/permissions";
 
 export const dynamic = "force-dynamic";
@@ -26,14 +28,18 @@ export default async function Home() {
   const session = await auth();
   const user = session?.user;
   const org = user?.organizationId;
-  const [grants, support] = org && user
+  const [grants, support, active] = org && user
     ? await Promise.all([
         prisma.rolePermission.findMany({ where: { role: { memberships: { some: { organizationId: org, userId: user.id } } } }, select: { permission: { select: { key: true } } } }),
         getSupportAccess(),
+        activeModules(org),
       ])
-    : [[], null];
+    : [[], null, [...MODULE_KEYS]];
   const keys = new Set(grants.map((g) => g.permission.key));
-  const can = (key: string) => Boolean(user?.isSystemAdmin) || keys.has(key);
+  const can = (key: string) => {
+    const moduleKey = moduleOfPermission(key);
+    return (!moduleKey || active.includes(moduleKey)) && (Boolean(user?.isSystemAdmin) || keys.has(key));
+  };
 
   const visible = support ? visibleConversationWhere(support) : null;
   const [accounts, scheduled, waiting, unread, activities, setting] = org
@@ -113,7 +119,7 @@ export default async function Home() {
 
         {support && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <AiStatusCard canConfigure={support.canConfigure} />
+            {active.includes("ai_care") && <AiStatusCard canConfigure={support.canConfigure} />}
             <section className={`${card} p-5`}>
               <h2 className="font-semibold">Chats, last 7 days</h2>
               <dl className="mt-2 divide-y divide-slate-100">

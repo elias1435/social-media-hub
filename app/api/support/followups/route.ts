@@ -11,7 +11,7 @@ const view = (r: { enabled: boolean; delayMinutes: number; maxAttempts: number; 
 
 // GET ?scope=org|<socialAccountId>
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const scope = req.nextUrl.searchParams.get("scope");
   const socialAccountId = scope && scope !== "org" ? scope : null;
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
 // PUT { scope, enabled, delayMinutes (30–1380), maxAttempts (1–3), message }
 export async function PUT(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");

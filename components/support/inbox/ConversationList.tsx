@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useOffModules } from "@/components/layout/ModulesContext";
+import type { ModuleKey } from "@/lib/modules/registry";
 import { MessageCircle, MessageSquare, Search, ShoppingBag, MailWarning, Ticket, Wifi, WifiOff } from "lucide-react";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon, { channelLabel } from "./ChannelIcon";
@@ -8,19 +10,19 @@ import { displayName, timeAgo, type Channel, type Conversation } from "./types";
 
 export type Tab = "messages" | "orders" | "unreplied" | "tickets" | "comments";
 
-const TABS: Array<{ key: Tab; label: StringKey; icon: typeof MessageCircle }> = [
+const TABS: Array<{ key: Tab; label: StringKey; icon: typeof MessageCircle; module?: ModuleKey }> = [
   { key: "messages", label: "tabMessages", icon: MessageCircle },
-  { key: "orders", label: "tabOrders", icon: ShoppingBag },
+  { key: "orders", label: "tabOrders", icon: ShoppingBag, module: "orders" },
   { key: "unreplied", label: "tabUnreplied", icon: MailWarning },
-  { key: "tickets", label: "tabTickets", icon: Ticket },
-  { key: "comments", label: "tabComments", icon: MessageSquare },
+  { key: "tickets", label: "tabTickets", icon: Ticket, module: "orders" },
+  { key: "comments", label: "tabComments", icon: MessageSquare, module: "facebook" },
 ];
 
-const CHIPS: Array<{ key: Channel | "ALL"; enabled: boolean }> = [
+const CHIPS: Array<{ key: Channel | "ALL"; enabled: boolean; module?: ModuleKey }> = [
   { key: "ALL", enabled: true },
-  { key: "FACEBOOK", enabled: true },
-  { key: "INSTAGRAM", enabled: true },
-  { key: "WHATSAPP", enabled: true },
+  { key: "FACEBOOK", enabled: true, module: "facebook" },
+  { key: "INSTAGRAM", enabled: true, module: "instagram" },
+  { key: "WHATSAPP", enabled: true, module: "whatsapp" },
   { key: "WEBSITE", enabled: false },
   { key: "CALL", enabled: false },
 ];
@@ -87,11 +89,13 @@ export default function ConversationList({
   ticketsSlot?: ReactNode;
   ticketCount?: number;
 }) {
+  const offModules = useOffModules();
+  const isOn = (x: { module?: ModuleKey }) => !x.module || !offModules.includes(x.module);
   const listTab = tab === "messages" || tab === "unreplied";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="tablist" className="grid grid-cols-5 border-b border-slate-100 px-2 pt-2">
-        {TABS.map(({ key, label, icon: Icon }) => {
+      <div role="tablist" className="grid auto-cols-fr grid-flow-col border-b border-slate-100 px-2 pt-2">
+        {TABS.filter(isOn).map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           const badge = key === "unreplied" ? unrepliedCount : key === "tickets" ? ticketCount : 0;
           return (
@@ -118,7 +122,7 @@ export default function ConversationList({
       {listTab ? (
         <>
           <div className="flex flex-wrap gap-1.5 px-3 pt-3">
-            {CHIPS.map(({ key, enabled }) => (
+            {CHIPS.filter(isOn).map(({ key, enabled }) => (
               <button
                 key={key}
                 type="button"

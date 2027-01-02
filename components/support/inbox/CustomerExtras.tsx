@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useModuleOn } from "@/components/layout/ModulesContext";
 import { Plus, RefreshCw, ShoppingBag, Sparkles, Ticket as TicketIcon } from "lucide-react";
 import { ORDER_TEXT as T, TICKET_REASON_LABEL, TICKET_STATUS_LABEL, TICKET_URGENCY_LABEL } from "@/lib/support/order-strings";
 import OrderDrawer from "@/components/support/orders/OrderDrawer";
@@ -31,22 +32,24 @@ export default function CustomerExtras({
   const [summarizing, setSummarizing] = useState(false);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
-  const [canManage, setCanManage] = useState(true);
+  const aiOn = useModuleOn("ai_care");
+  const ordersOn = useModuleOn("orders");
+  const [canManage, setCanManage] = useState(ordersOn);
   const [adding, setAdding] = useState(false);
   const [openOrder, setOpenOrder] = useState("");
   const [ticketForm, setTicketForm] = useState<{ reason: string; urgency: string; title: string; details: string } | null>(null);
 
   const load = useCallback(async () => {
     const [s, o, t] = await Promise.all([
-      fetch(`/api/support/summaries?conversationId=${conversationId}`, { cache: "no-store" }),
-      fetch(`/api/support/orders?conversationId=${conversationId}`, { cache: "no-store" }),
-      fetch(`/api/support/tickets?status=all&conversationId=${conversationId}`, { cache: "no-store" }),
+      aiOn ? fetch(`/api/support/summaries?conversationId=${conversationId}`, { cache: "no-store" }) : null,
+      ordersOn ? fetch(`/api/support/orders?conversationId=${conversationId}`, { cache: "no-store" }) : null,
+      ordersOn ? fetch(`/api/support/tickets?status=all&conversationId=${conversationId}`, { cache: "no-store" }) : null,
     ]);
-    if (s.ok) setSummary((await s.json()).summary);
-    if (o.status === 403 || t.status === 403) setCanManage(false);
-    if (o.ok) setOrders((await o.json()).orders);
-    if (t.ok) setTickets((await t.json()).tickets);
-  }, [conversationId]);
+    if (s?.ok) setSummary((await s.json()).summary);
+    if (o?.status === 403 || t?.status === 403) setCanManage(false);
+    if (o?.ok) setOrders((await o.json()).orders);
+    if (t?.ok) setTickets((await t.json()).tickets);
+  }, [conversationId, aiOn, ordersOn]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -82,7 +85,7 @@ export default function CustomerExtras({
   const small = "rounded-lg border border-slate-200 px-2 py-1 text-xs";
   return (
     <>
-      <section className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+      {aiOn && <section className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
         <div className="flex items-center justify-between">
           <p className="flex items-center gap-1.5 font-semibold text-slate-700"><Sparkles size={14} /> {T.summary}</p>
           {canReply && (
@@ -99,7 +102,7 @@ export default function CustomerExtras({
         ) : (
           <p className="mt-1">{T.noSummary}</p>
         )}
-      </section>
+      </section>}
 
       {canManage && (
         <section>

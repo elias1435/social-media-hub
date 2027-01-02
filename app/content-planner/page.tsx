@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import {preferredPage} from "@/lib/workspace-page";
 import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
@@ -11,6 +12,8 @@ import {decryptToken,graphGet} from "@/lib/meta-connection";
 export const dynamic="force-dynamic";
 type MetaScheduled={id:string;message?:string;scheduled_publish_time?:string|number};
 export default async function Planner({searchParams}:{searchParams:Promise<{page?:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const {page}=await searchParams;
  const session=await auth(),org=session?.user?.organizationId,user=session?.user?.id;
  const allowed=org&&user?await hasOrgPermission(user,org,"facebook.posts.view"):false;

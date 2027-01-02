@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // This month's AI usage of the organization, per provider/model (no billing, estimates only).
 export async function GET() {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const rows = await prisma.aiUsage.groupBy({
     by: ["providerLabel", "model", "task"],

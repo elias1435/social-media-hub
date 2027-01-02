@@ -33,7 +33,7 @@ function view(p: Record<string, unknown> | null) {
 }
 
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const scope = await resolveScope(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!scope) return fail("Unknown page or number", 404);
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");
@@ -68,7 +68,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const scope = await resolveScope(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!scope?.socialAccountId) return fail("Choose a page or number");

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useOffModules } from "@/components/layout/ModulesContext";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search, Bell, ChevronDown, LogOut, ArrowLeft, Menu, Settings } from "lucide-react";
@@ -14,7 +15,7 @@ type Props = {permissions:string[];systemAdmin:boolean;userName:string;roleName:
 const legalLinks=[["Privacy Policy","/privacy-policy"],["Terms of Service","/terms-of-service"],["Data Deletion","/data-deletion"]];
 
 export default function Header({permissions,systemAdmin,userName,roleName,pages,selectedPage,selectionKey,notifications}:Props){
- const router=useRouter(); const pathname=usePathname(); const openMenu=useOpenMobileNav();
+ const router=useRouter(); const pathname=usePathname(); const openMenu=useOpenMobileNav(); const offModules=useOffModules();
  const [search,setSearch]=useState("");
  const params=useSearchParams();
  const scopedRoutes=["/facebook/posts","/facebook/create-post","/facebook/upload-video","/facebook/comments","/facebook/messages","/content-planner","/analytics"];
@@ -30,7 +31,7 @@ export default function Header({permissions,systemAdmin,userName,roleName,pages,
  const [inboxNotices,setInboxNotices]=useState(notifications);
  const unread=inboxNotices.filter(n=>!n.readAt).length;
  async function markRead(id:string){const res=await fetch("/api/notifications",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});if(res.ok)setInboxNotices(old=>old.map(n=>n.id===id?{...n,readAt:new Date().toISOString()}:n));}
- const routes=useMemo(()=>searchItems.filter(item=>canSee(item,permissions,systemAdmin)),[permissions,systemAdmin]);
+ const routes=useMemo(()=>searchItems.filter(item=>canSee(item,permissions,systemAdmin,offModules)),[permissions,systemAdmin,offModules]);
  const matching=useMemo(()=>routes.filter(item=>item.label.toLowerCase().includes(search.trim().toLowerCase())).slice(0,8),[routes,search]);
  useEffect(()=>{setOpen(null)},[pathname]);
  async function logout(){await signOut({redirect:false});window.location.href="/login";}

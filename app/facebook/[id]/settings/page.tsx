@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -10,6 +11,8 @@ import PageConnectionActions from "@/components/facebook/PageConnectionActions";
 import { ShieldCheck } from "lucide-react";
 export const dynamic="force-dynamic";
 export default async function PageSettings({params}:{params:Promise<{id:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const session=await auth();
  if(!session?.user?.organizationId)redirect("/login");
  const {id}=await params;

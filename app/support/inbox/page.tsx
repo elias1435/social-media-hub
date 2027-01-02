@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import AppShell from "@/components/layout/AppShell";
 import NoAccess from "@/components/support/NoAccess";
 import InboxClient from "@/components/support/inbox/InboxClient";
@@ -9,6 +10,8 @@ import { translator } from "@/lib/support/strings";
 export const dynamic = "force-dynamic";
 
 export default async function SupportInboxPage({ searchParams }: { searchParams: Promise<{ c?: string; account?: string; tab?: string }> }) {
+  const off = await moduleOffPage("inbox");
+  if (off) return off;
   const access = await getSupportAccess();
   if (!access) return <NoAccess title="Support Inbox" permission="support.inbox.view" />;
   const [{ c, account, tab }, accounts, prefs] = await Promise.all([searchParams, supportAccountOptions(access.organizationId), getUiPreferences()]);

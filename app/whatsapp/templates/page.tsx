@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import { auth } from "@/auth";
@@ -8,6 +9,8 @@ import TemplatesClient from "./TemplatesClient";
 export const dynamic = "force-dynamic";
 
 export default async function WhatsappTemplates() {
+  const off = await moduleOffPage("whatsapp");
+  if (off) return off;
   const session = await auth();
   const org = session?.user?.organizationId;
   const userId = session?.user?.id;

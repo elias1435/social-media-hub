@@ -1,3 +1,5 @@
+import {hasModule} from "@/lib/modules/server";
+import { moduleOffPage } from "@/lib/modules/page";
 import {Suspense} from "react";
 import {auth} from "@/auth";
 import {prisma} from "@/lib/prisma";
@@ -44,8 +46,10 @@ async function AnalyticsData({org,page,days,admin}:{org:string;page?:string;days
  return <Dashboard pages={all.map(a=>({id:a.id,name:a.name}))} selected={selected} days={days} records={records} snapshots={history.map(h=>({...h,date:h.date.toISOString().slice(0,10)}))} replies={counts.FACEBOOK_MESSENGER_REPLIED||0} published={(counts.FACEBOOK_POST_PUBLISHED||0)+(counts.FACEBOOK_VIDEO_UPLOADED||0)+(counts.FACEBOOK_REEL_PUBLISHED||0)} scheduled={counts.FACEBOOK_POST_SCHEDULED||0} ads={ads}/>;
 }
 export default async function Analytics({searchParams}:{searchParams:Promise<{page?:string;days?:string}>}){
+  const off = await moduleOffPage("analytics");
+  if (off) return off;
  const session=await auth(),org=session?.user?.organizationId,user=session?.user?.id;
  if(!org||!user||!await hasOrgPermission(user,org,"analytics.view"))return <AppShell><div className="rounded-xl bg-white p-6"><h1 className="text-xl font-bold">Analytics &amp; Reports</h1><p className="mt-2 text-sm text-slate-500">Your role cannot view analytics.</p></div></AppShell>;
  const params=await searchParams;const page=params.page||await preferredPage(user,org);const days=params.days==="7"?7:params.days==="90"?90:30;
- return <AppShell><Suspense key={(page||"all")+":"+days} fallback={<div role="status" className="space-y-5"><div className="h-12 w-72 animate-pulse rounded-xl bg-slate-200"/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(n=><div key={n} className="h-32 animate-pulse rounded-2xl bg-white"/>)}</div><div className="h-80 animate-pulse rounded-2xl bg-white"/><p className="text-sm text-slate-500">Loading analytics…</p></div>}><AnalyticsData org={org} page={page} days={days} admin={Boolean(session?.user?.isSystemAdmin)}/></Suspense></AppShell>;
+ return <AppShell><Suspense key={(page||"all")+":"+days} fallback={<div role="status" className="space-y-5"><div className="h-12 w-72 animate-pulse rounded-xl bg-slate-200"/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(n=><div key={n} className="h-32 animate-pulse rounded-2xl bg-white"/>)}</div><div className="h-80 animate-pulse rounded-2xl bg-white"/><p className="text-sm text-slate-500">Loading analytics…</p></div>}><AnalyticsData org={org} page={page} days={days} admin={Boolean(session?.user?.isSystemAdmin)&&await hasModule(org,"ads")}/></Suspense></AppShell>;
 }

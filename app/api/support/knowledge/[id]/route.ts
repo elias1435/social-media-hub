@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 // PATCH { action: "approve" | "reject", question?, value? } — approve applies the (optionally edited) suggestion.
 export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/support/knowledge/[id]">) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const { id } = await ctx.params;
   const s = await prisma.knowledgeSuggestion.findFirst({ where: { id, organizationId: access.organizationId } });

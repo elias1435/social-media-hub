@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import NoAccess from "@/components/support/NoAccess";
@@ -8,6 +9,8 @@ import { supportAccountOptions } from "@/lib/support/accounts";
 export const dynamic = "force-dynamic";
 
 export default async function SupportCatalogPage() {
+  const off = await moduleOffPage("orders");
+  if (off) return off;
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
   if (!access) return <NoAccess title="Catalog" permission="support.ai.configure" />;
   const accounts = (await supportAccountOptions(access.organizationId)).filter((a) => a.channel !== "INSTAGRAM").map((a) => ({ id: a.accountId, name: a.name, channel: a.channel }));

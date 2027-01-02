@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import {preferredPage} from "@/lib/workspace-page";
 import CommentModerate from "@/components/facebook/CommentModerate";
 import PageNavigation from "@/components/facebook/PageNavigation";
@@ -12,6 +13,8 @@ export const dynamic="force-dynamic";
 type Comment={id:string;message?:string;created_time?:string;from?:{name?:string};permalink_url?:string;is_hidden?:boolean};
 type Post={id:string;message?:string};
 export default async function Comments({searchParams}:{searchParams:Promise<{page?:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const {page:requested}=await searchParams;
  const session=await auth();
  const page=requested||await preferredPage(session?.user?.id,session?.user?.organizationId);

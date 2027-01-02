@@ -1,3 +1,5 @@
+import { moduleOffPage } from "@/lib/modules/page";
+import { supportPlatforms } from "@/lib/modules/server";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import NoAccess from "@/components/support/NoAccess";
@@ -9,11 +11,13 @@ import { SETUP_TEXT } from "@/lib/support/ai-strings";
 export const dynamic = "force-dynamic";
 
 export default async function AiSetupPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
+  const off = await moduleOffPage("ai_care");
+  if (off) return off;
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
   if (!access) return <NoAccess title={SETUP_TEXT.title} permission="support.ai.configure" />;
   const [{ account }, accounts] = await Promise.all([
     searchParams,
-    prisma.socialAccount.findMany({ where: { organizationId: access.organizationId, status: "CONNECTED", platform: { in: ["FACEBOOK", "WHATSAPP"] } }, select: { id: true, name: true, platform: true }, orderBy: [{ platform: "desc" }, { name: "asc" }] }),
+    prisma.socialAccount.findMany({ where: { organizationId: access.organizationId, status: "CONNECTED", platform: { in: await supportPlatforms(access.organizationId) } }, select: { id: true, name: true, platform: true }, orderBy: [{ platform: "desc" }, { name: "asc" }] }),
   ]);
   const list = accounts.map((a) => ({ id: a.id, name: a.name, channel: a.platform as "FACEBOOK" | "WHATSAPP" }));
   return (

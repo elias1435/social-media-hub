@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
   const channel = body?.channel;
   const cursor = typeof body?.cursor === "string" && body.cursor.length < 2000 ? body.cursor : null;
   if (!accountId || !["WHATSAPP", "FACEBOOK", "INSTAGRAM"].includes(channel)) return fail("Choose a page or number");
+  if (access.hiddenChannels.includes(channel)) return fail("This channel is switched off for your company.", 403);
   const account = await prisma.socialAccount.findFirst({ where: { id: accountId, organizationId: access.organizationId }, select: { id: true, platform: true } });
   if (!account) return fail("Account not found", 404);
   try {

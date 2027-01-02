@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Bookmark, Bot, Clock, FileText, ImageOff, Info, Paperclip, Send, Smile, X } from "lucide-react";
+import { useModuleOn } from "@/components/layout/ModulesContext";
 import type { StringKey } from "@/lib/support/strings";
 import ChannelIcon from "./ChannelIcon";
 import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
@@ -95,6 +96,7 @@ export default function ThreadView({
   onChanged: () => void;
 }) {
   const id = conversation?.id ?? "";
+  const aiModuleOn = useModuleOn("ai_care");
   const [messages, setMessages] = useState<Message[]>([]);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const images = useMemo<LightboxImage[]>(
@@ -284,7 +286,7 @@ export default function ThreadView({
             <Clock size={12} className="shrink-0" /> <span className="truncate">{open ? `${t("windowOpen")} · ${fmtLeft(left)} ${t("windowLeft")}` : t("windowClosed")} · {conversation.accountName}</span>
           </p>
         </div>
-        {canReply && (
+        {canReply && aiModuleOn && (
           <button
             type="button"
             onClick={() => void toggleAi()}

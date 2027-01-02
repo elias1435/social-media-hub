@@ -1,6 +1,7 @@
 import "server-only";
 import type { AiSettings, BusinessProfile, SupportConversation } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { activeModules, offChannels } from "@/lib/modules/server";
 import { monthlySpendUsd } from "@/lib/ai/usage";
 import { resolveCandidates } from "@/lib/ai/router";
 import { isWindowOpen } from "@/lib/support/window";
@@ -109,6 +110,7 @@ export function isModeActive(settings: Pick<EffectiveAiSettings, "mode" | "sched
 
 export type IneligibleReason =
   | "MODE_OFF"
+  | "MODULE_OFF"
   | "OUTSIDE_SCHEDULE"
   | "CONVERSATION_OFF"
   | "PAUSED"
@@ -126,6 +128,8 @@ export type IneligibleReason =
  */
 export async function checkAiEligibility(conv: SupportConversation, cfg: AiConfig, now = new Date()): Promise<{ ok: true } | { ok: false; reason: IneligibleReason }> {
   if (!["WHATSAPP", "FACEBOOK", "INSTAGRAM"].includes(conv.channel)) return { ok: false, reason: "CHANNEL_UNSUPPORTED" };
+  const active = await activeModules(conv.organizationId);
+  if (!active.includes("ai_care") || offChannels(active).includes(conv.channel)) return { ok: false, reason: "MODULE_OFF" };
   if (cfg.settings.mode === "OFF") return { ok: false, reason: "MODE_OFF" };
   if (!isModeActive(cfg.settings, cfg.timezone, now)) return { ok: false, reason: "OUTSIDE_SCHEDULE" };
   if (!conv.aiEnabled) return { ok: false, reason: "CONVERSATION_OFF" };

@@ -1,5 +1,11 @@
 @AGENTS.md
 
+## Modules
+
+Each company can have modules switched on or off (`/settings/modules`, system admins). Full guide: `docs/modules.md`.
+- Every new page and API route belongs to a module, or is deliberately shared (team, settings, activity log). Pages call `moduleOffPage("<key>")` first; API routes use `hasOrgPermission` / `getSupportAccess(permission, "<key>")` / `hasModule`; background jobs skip companies whose module is off.
+- A new module goes in `lib/modules/registry.ts` with `defaultOn: false`.
+
 ## Support Suite
 
 AI customer-support suite (unified inbox, AI auto-reply, test arena, leads/orders, tickets, analytics, later calls). Full brief: `docs/support-suite-prompt.md`. Approved plan: `docs/support-suite-spec.md`. For our own Organizations only: no billing, no public signup, no reselling.

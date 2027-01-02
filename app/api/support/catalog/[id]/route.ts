@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/support/catalog/[id]">) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const { id } = await ctx.params;
   const existing = await prisma.catalogItem.findFirst({ where: { id, organizationId: access.organizationId }, select: { id: true } });
@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/support/ca
 }
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/support/catalog/[id]">) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const { id } = await ctx.params;
   const existing = await prisma.catalogItem.findFirst({ where: { id, organizationId: access.organizationId }, select: { name: true } });

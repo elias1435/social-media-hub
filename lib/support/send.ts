@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupportConversation, SupportSenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { activeModules, offChannels } from "@/lib/modules/server";
 import { decryptToken } from "@/lib/meta-connection";
 import { sendMedia, sendMediaLink, sendTemplate, sendText, uploadMedia, type WaMediaKind } from "@/lib/whatsapp";
 import { sendMetaAttachment, sendMetaMediaUrl, sendMetaText } from "@/lib/support/channels/meta";
@@ -38,6 +39,7 @@ export async function sendOnConversation(
   payload: OutboundPayload,
   sender: { type: SupportSenderType; userId?: string | null; ai?: { provider: string; model: string } },
 ) {
+  if (offChannels(await activeModules(conversation.organizationId)).includes(conversation.channel)) throw new SendError("This channel is switched off for your company.", 403, "MODULE_OFF");
   const account = await prisma.socialAccount.findFirst({
     where: { id: conversation.socialAccountId, organizationId: conversation.organizationId, status: "CONNECTED" },
   });

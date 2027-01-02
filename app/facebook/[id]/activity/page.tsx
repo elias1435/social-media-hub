@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -8,6 +9,8 @@ import PageNavigation from "@/components/facebook/PageNavigation";
 export const dynamic="force-dynamic";
 type LogDetails={postId?:string; scheduledAt?:string|null;mediaType?:string;commentId?:string;replyId?:string};
 export default async function PageActivity({params}:{params:Promise<{id:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const session=await auth();
  if(!session?.user?.organizationId)redirect("/login");
  const {id}=await params;

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // POST: checks the saved server answers over wss. Does not register or call.
 export async function POST() {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "calls");
   if (!access) return forbidden();
   const row = await prisma.callSettings.findUnique({ where: { organizationId: access.organizationId } });
   if (!row?.sipWssUrl || !validWssUrl(row.sipWssUrl)) return fail("Save a wss:// server address first");

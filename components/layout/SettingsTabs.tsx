@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useOffModules } from "@/components/layout/ModulesContext";
 import { usePathname } from "next/navigation";
 import { activeHref, canSee, isSettingsPath, settingsItems } from "@/components/layout/navigation";
 
 // Tabs across the admin pages; renders nothing anywhere else.
 export default function SettingsTabs({ permissions, systemAdmin }: { permissions: string[]; systemAdmin: boolean }) {
   const pathname = usePathname();
+  const offModules = useOffModules();
   if (!isSettingsPath(pathname)) return null;
-  const items = settingsItems.filter((item) => canSee(item, permissions, systemAdmin));
+  const items = settingsItems.filter((item) => canSee(item, permissions, systemAdmin, offModules));
   if (items.length < 2) return null;
   const current = activeHref(pathname);
   return (

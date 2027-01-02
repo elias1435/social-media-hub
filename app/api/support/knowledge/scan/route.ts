@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 // POST { scope, days } → reads recent human team replies and adds suggestions for review
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   const s = await resolveScope(access.organizationId, b?.scope);

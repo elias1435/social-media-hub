@@ -14,7 +14,7 @@ const openUpload = (id: string, organizationId: string) => prisma.catalogMedia.f
 
 // PUT ?index=n with the raw bytes of one piece. Sending the same piece twice is safe.
 export async function PUT(req: NextRequest, ctx: Ctx) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const media = await openUpload((await ctx.params).id, access.organizationId);
   if (!media) return fail("Upload not found", 404);
@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
 
 // POST finishes the upload: checks that every piece arrived and that the content is a usable photo or video.
 export async function POST(_req: NextRequest, ctx: Ctx) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const media = await openUpload((await ctx.params).id, access.organizationId);
   if (!media) return fail("Upload not found", 404);

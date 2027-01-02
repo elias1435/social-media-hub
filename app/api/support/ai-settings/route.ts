@@ -1,3 +1,4 @@
+import { supportPlatforms } from "@/lib/modules/server";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -36,14 +37,14 @@ function view(row: Record<string, unknown> | null) {
 // GET ?summary=1             → mode per page/number for the dashboard and inbox header (inbox viewers may read)
 export async function GET(req: NextRequest) {
   const summary = req.nextUrl.searchParams.get("summary") === "1";
-  const access = await getSupportAccess(summary ? SUPPORT_PERMISSIONS.inboxView : SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(summary ? SUPPORT_PERMISSIONS.inboxView : SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const orgId = access.organizationId;
   const timezone = (await prisma.organizationSetting.findUnique({ where: { organizationId: orgId }, select: { timezone: true } }))?.timezone || "Asia/Dhaka";
   if (summary) {
     const [rows, accounts, providers] = await Promise.all([
       prisma.aiSettings.findMany({ where: { organizationId: orgId }, select: { socialAccountId: true, mode: true, schedule: true } }),
-      prisma.socialAccount.findMany({ where: { organizationId: orgId, status: "CONNECTED", platform: { in: ["FACEBOOK", "WHATSAPP"] } }, select: { id: true, name: true, platform: true }, orderBy: { name: "asc" } }),
+      prisma.socialAccount.findMany({ where: { organizationId: orgId, status: "CONNECTED", platform: { in: await supportPlatforms(orgId) } }, select: { id: true, name: true, platform: true }, orderBy: { name: "asc" } }),
       resolveCandidates("chat_reply", orgId, null),
     ]);
     const org = rows.find((r) => !r.socialAccountId);
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
 // PUT { scope, ...fields } — partial updates allowed (the dashboard switch sends only { scope, mode }).
 // DELETE ?scope=<accountId> — remove a page/number override (inherit organization settings again).
 export async function PUT(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");
@@ -154,7 +155,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const scope = await resolveScope(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!scope?.socialAccountId) return fail("Choose a page or number");

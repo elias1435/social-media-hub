@@ -4,6 +4,7 @@ import { hasOrgPermission } from "@/lib/permissions";
 import { decryptToken, graphGet } from "@/lib/meta-connection";
 import { getSupportAccess } from "@/lib/support/permissions";
 import { forbidden } from "@/lib/support/http";
+import { hasModule } from "@/lib/modules/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ const FIELDS =
 export async function GET(req: NextRequest) {
   const access = await getSupportAccess();
   if (!access) return forbidden();
+  if (!(await hasModule(access.organizationId, "facebook"))) return NextResponse.json({ error: "Facebook is switched off for your company." }, { status: 403 });
   const isAdmin = access.isSystemAdmin;
   const [canView, canReply] = await Promise.all([
     isAdmin || hasOrgPermission(access.userId, access.organizationId, "facebook.comments.view"),

@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type FollowUpRule } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { activeModules, hasModule } from "@/lib/modules/server";
 import { decryptToken, graphGet } from "@/lib/meta-connection";
 import { checkAiEligibility, loadAiConfig } from "@/lib/support/ai-config";
 import { sendOnConversation } from "@/lib/support/send";
@@ -32,6 +33,7 @@ export async function sweepFollowUps(limit = 10) {
   let sent = 0;
   const now = Date.now();
   for (const [organizationId, orgRules] of byOrg) {
+    if (!(await hasModule(organizationId, "marketing"))) continue;
     const minDelay = Math.max(FOLLOW_UP_MIN_DELAY, Math.min(...orgRules.map((r) => r.delayMinutes)));
     const candidates = await prisma.supportConversation.findMany({
       where: {
@@ -111,6 +113,8 @@ export async function sweepCommentRules(limit = 10) {
   let skipped = 0;
   for (const page of pages) {
     if (!page.accessTokenCiphertext) continue;
+    const active = await activeModules(page.organizationId);
+    if (!active.includes("marketing") || !active.includes("facebook")) continue;
     const pageRules = rules.filter((r) => r.socialAccountId === page.id);
     const oldest = Math.min(...pageRules.map((r) => r.enabledAt!.getTime()));
     let posts: GraphPost[] = [];

@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import NoAccess from "@/components/support/NoAccess";
@@ -9,6 +10,8 @@ import { supportAccountOptions } from "@/lib/support/accounts";
 export const dynamic = "force-dynamic";
 
 export default async function SupportSettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const off = await moduleOffPage("inbox");
+  if (off) return off;
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
   if (!access) return <NoAccess title="Support Settings" permission="support.ai.configure" />;
   const [{ tab }, setting, accounts, tags, replies] = await Promise.all([

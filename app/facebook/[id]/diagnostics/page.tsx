@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import { notFound,redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -23,6 +24,8 @@ const FEATURE_SCOPES=[
 ] as const;
 
 export default async function Diagnostics({params}:{params:Promise<{id:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const session=await auth();
  if(!session?.user?.organizationId)redirect("/login");
  const {id}=await params;

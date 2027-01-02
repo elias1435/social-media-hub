@@ -14,7 +14,7 @@ const MAX_CSV_BYTES = 1024 * 1024;
 
 // POST { csv, socialAccountId?, dryRun? } — columns: name, price, old price, details, images (| separated), link, stock, active, sort order
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (typeof b?.csv !== "string" || !b.csv.trim()) return fail("Paste or choose a CSV file");

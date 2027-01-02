@@ -1,6 +1,7 @@
 import { hasOrgPermission } from "@/lib/permissions";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { hasModule } from "@/lib/modules/server";
 import { prisma } from "@/lib/prisma";
 import { decryptToken, graphGet } from "@/lib/meta-connection";
 
@@ -13,6 +14,7 @@ export async function POST(request: NextRequest) {
  const organizationId = session?.user?.organizationId;
  if (!organizationId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  if (!await hasOrgPermission(session.user.id,organizationId,"social_accounts.manage")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+ if (!await hasModule(organizationId,"facebook")) return NextResponse.json({ error: "Facebook is switched off for your company." }, { status: 403 });
  const body = await request.json().catch(() => null);
  if (typeof body?.accountId !== "string") return NextResponse.json({ error: "Missing Page" }, { status: 400 });
  const account = await prisma.socialAccount.findFirst({
