@@ -13,7 +13,7 @@ function authorized(request:NextRequest){
 }
 export async function POST(request:NextRequest){
  if(!authorized(request))return NextResponse.json({error:"Unauthorized"},{status:401});
- const pages=await prisma.socialAccount.findMany({where:{platform:"FACEBOOK",status:"CONNECTED",accessTokenCiphertext:{not:null}},select:{organizationId:true,externalAccountId:true,accessTokenCiphertext:true},take:100});
+ const pages=await prisma.socialAccount.findMany({where:{platform:"FACEBOOK",status:"CONNECTED",accessTokenCiphertext:{not:null},organization:{status:"ACTIVE"}},select:{organizationId:true,externalAccountId:true,accessTokenCiphertext:true},take:100});
  const date=new Date();date.setUTCHours(0,0,0,0);
  let collected=0,failed=0;
  for(const page of pages){

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
+import { ownedByOtherCompany } from "@/lib/account-owner";
 import { encryptToken } from "@/lib/meta-connection";
 import { getPhoneNumber, subscribeAppToWaba } from "@/lib/whatsapp";
 
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
   try {
     // Validates the token against this number before anything is saved.
     const info = await getPhoneNumber(phoneNumberId, accessToken);
+    // Checked after Meta confirmed the token, so nobody can probe which numbers others use.
+    if (await ownedByOtherCompany(organizationId, "WHATSAPP", phoneNumberId)) {
+      return NextResponse.json({ error: "This number is already connected to another company in this hub. Remove it there first." }, { status: 409 });
+    }
     await subscribeAppToWaba(wabaId, accessToken);
 
     const data = {

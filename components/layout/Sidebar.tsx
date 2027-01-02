@@ -9,6 +9,7 @@ import SupportUnreadBadge from "@/components/support/SupportUnreadBadge";
 import { activeHref, canSee, isSettingsPath, navGroups, settingsItems } from "@/components/layout/navigation";
 
 type Props = {
+  companyName: string;
   permissions: string[];
   systemAdmin: boolean;
   collapsed: boolean;
@@ -17,7 +18,7 @@ type Props = {
   onCloseMobile: () => void;
 };
 
-export default function Sidebar({ permissions, systemAdmin, collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: Props) {
+export default function Sidebar({ companyName, permissions, systemAdmin, collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: Props) {
   const pathname = usePathname();
   const offModules = useOffModules();
   const current = activeHref(pathname);
@@ -59,7 +60,7 @@ export default function Sidebar({ permissions, systemAdmin, collapsed, onToggleC
           <Link href="/" onClick={onCloseMobile} className="flex min-w-0 flex-1 items-center gap-2.5 lg:flex-initial">
             <Image src="/ashik-international-logo.webp" alt="Ashik International logo" width={36} height={36} className="h-9 w-9 shrink-0 rounded-lg object-contain" priority />
             <span className={`min-w-0 ${hide}`}>
-              <span className="block truncate text-sm font-semibold leading-tight text-slate-900">Ashik International</span>
+              <span className="block truncate text-sm font-semibold leading-tight text-slate-900">{companyName}</span>
               <span className="block truncate text-xs text-slate-500">Social Media Hub</span>
             </span>
           </Link>

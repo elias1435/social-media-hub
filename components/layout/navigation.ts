@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Building,
   Building2,
   Bot,
   Camera,
@@ -97,6 +98,7 @@ export const settingsItems: NavItem[] = [
   { label: "Team", href: "/team", icon: Users, permission: "users.manage", systemAdminOnly: true },
   { label: "Roles", href: "/roles-permissions", icon: ShieldCheck, permission: "roles.manage", systemAdminOnly: true, also: ["/roles"] },
   { label: "Activity log", href: "/activity-logs", icon: ScrollText, permission: "activity_logs.view" },
+  { label: "Companies", href: "/settings/companies", icon: Building, permission: "settings.view", systemAdminOnly: true },
   { label: "Modules", href: "/settings/modules", icon: ToggleRight, permission: "settings.view", systemAdminOnly: true },
   { label: "Appearance", href: "/settings/appearance", icon: Palette, permission: "settings.view", systemAdminOnly: true },
   { label: "AI providers", href: "/settings/ai-providers", icon: Cpu, permission: "settings.view", systemAdminOnly: true },

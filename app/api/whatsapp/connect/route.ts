@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
+import { ownedByOtherCompany } from "@/lib/account-owner";
 import { encryptToken } from "@/lib/meta-connection";
 import {
   exchangeCodeForToken,
@@ -38,6 +39,10 @@ export async function POST(req: NextRequest) {
 
     let connected = 0;
     for (const id of ids) {
+      if (await ownedByOtherCompany(organizationId, "WHATSAPP", id)) {
+        if (phoneNumberId) return NextResponse.json({ error: "This number is already connected to another company in this hub. Remove it there first." }, { status: 409 });
+        continue;
+      }
       const info = await getPhoneNumber(id, token);
       const syncErrors: string[] = [];
 

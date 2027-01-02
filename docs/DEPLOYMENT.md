@@ -133,3 +133,14 @@ Behaviour notes for the owner:
 - Migration `20270102090000_organization_modules` is additive: one new table, `OrganizationModule`. No new environment variables, no new permissions. Back up the database before merging.
 - After the deploy every existing company keeps all its modules. Only the YouTube sample pages disappear from the menu, because that module is not built yet.
 - Guide: `docs/modules.md`.
+
+## Companies
+
+- No migration, no new environment variables, no new npm packages.
+- **Settings → Companies** (system administrators only): create a company, choose its modules, invite people, rename it, suspend it. There is no public signup.
+- A new company starts with the standard roles from `lib/default-roles.ts` (also used by the seed) and one `OrganizationModule` row per module, so nothing is switched on by accident.
+- Invitation emails need `RESEND_API_KEY` and `EMAIL_FROM`. Without them the screen shows the invitation link to copy.
+- One Facebook Page or WhatsApp number belongs to one company. Connecting one that another company uses is refused until it is disconnected there.
+- Suspending a company signs its people out, and stops everything the hub sends or publishes for it. Incoming messages are still saved. A company with a system administrator in it cannot be suspended.
+- Shared by all companies for now: AI providers and their cost, the Meta Ads token (system administrators only), and the catalog upload limit `CATALOG_MEDIA_MAX_MB`.
+- One person can be in one company only. Team and Roles are still managed by system administrators.

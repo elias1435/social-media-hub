@@ -29,9 +29,9 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const ui=await getUiPreferences();
   return (
     <div className="min-h-screen bg-background text-slate-900" style={accentVars(ui.accent) as CSSProperties}>
-      <ShellFrame permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} initialCollapsed={ui.sidebarCollapsed} offModules={off}>
+      <ShellFrame companyName={user?.organizationName || "Social Media Hub"} permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} initialCollapsed={ui.sidebarCollapsed} offModules={off}>
         <Header permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} userName={user?.name || "User"} roleName={user?.roleName || "Member"} pages={pages} selectedPage={selectedPage} selectionKey={org&&user?"hub-page-"+org+"-"+user.id:""} notifications={notifications.map(n=>({id:n.id,title:n.title,description:n.description,href:n.href,readAt:n.readAt?.toISOString()||null,createdAt:n.createdAt.toISOString()}))} />
-        <main className="w-full flex-1 p-4 sm:p-6"><SettingsTabs permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} />{children}</main>
+        <main className="w-full flex-1 p-4 sm:p-6"><SettingsTabs permissions={permissions} systemAdmin={Boolean(user?.isSystemAdmin)} />{org ? children : <div role="status" className="rounded-xl border border-amber-200 bg-white p-6 text-sm">Your access is paused. Ask your administrator for help.</div>}</main>
       </ShellFrame>
     </div>
   );

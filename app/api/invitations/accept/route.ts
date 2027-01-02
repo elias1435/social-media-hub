@@ -9,8 +9,9 @@ export async function POST(request:NextRequest){
  const password=typeof data?.password==="string"?data.password:"";
  if(!/^[\w-]{32,200}$/.test(token)||password.length<12||password.length>128)return fail("Invalid or expired invitation, or password is too short.");
  const tokenHash=createHash("sha256").update(token).digest("hex");
- const invite=await prisma.userInvitation.findUnique({where:{tokenHash}});
+ const invite=await prisma.userInvitation.findUnique({where:{tokenHash},include:{organization:{select:{status:true}}}});
  if(!invite||invite.acceptedAt||invite.expiresAt.getTime()<Date.now())return fail("Invitation expired or already used.",410);
+ if(invite.organization.status!=="ACTIVE")return fail("This company is suspended. Ask your administrator.",403);
  const hash=await bcrypt.hash(password,12);
  try{
   await prisma.$transaction(async tx=>{

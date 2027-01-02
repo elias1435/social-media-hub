@@ -95,10 +95,13 @@ export async function handleMessagingEntry(object: "page" | "instagram", entry: 
   const channel = object === "page" ? "FACEBOOK" : "INSTAGRAM";
   const ownerId = String(entry?.id ?? "");
   if (!ownerId) return;
-  const accounts =
+  const found =
     channel === "FACEBOOK"
-      ? await prisma.socialAccount.findMany({ where: { platform: "FACEBOOK", externalAccountId: ownerId }, select: { id: true, organizationId: true, externalAccountId: true, accessTokenCiphertext: true } })
-      : await prisma.socialAccount.findMany({ where: { platform: "FACEBOOK", metadata: { path: "$.instagramId", equals: ownerId } }, select: { id: true, organizationId: true, externalAccountId: true, accessTokenCiphertext: true } });
+      ? await prisma.socialAccount.findMany({ where: { platform: "FACEBOOK", externalAccountId: ownerId }, select: { id: true, organizationId: true, externalAccountId: true, accessTokenCiphertext: true, status: true } })
+      : await prisma.socialAccount.findMany({ where: { platform: "FACEBOOK", metadata: { path: "$.instagramId", equals: ownerId } }, select: { id: true, organizationId: true, externalAccountId: true, accessTokenCiphertext: true, status: true } });
+  // A Page that moved to another company must not keep feeding the old one.
+  const connected = found.filter((a) => a.status === "CONNECTED");
+  const accounts = connected.length ? connected : found;
   if (!accounts.length) {
     console.info("[webhook] " + object + " event for unknown account " + ownerId);
     return;
