@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "calls");
   if (!access) return forbidden();
   const row = await prisma.callSettings.findUnique({ where: { organizationId: access.organizationId } });
   return NextResponse.json({ settings: serializeCallSettings(row), missing: missingCallFields(row) });
@@ -20,7 +20,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 // PUT { enabled, providerName, sipWssUrl, sipDomain, username, password?, clearPassword?, callerNumber, recordCalls }
 // An empty password keeps the saved one.
 export async function PUT(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "calls");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");

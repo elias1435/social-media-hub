@@ -1,4 +1,5 @@
 "use client";
+import { useModuleOn } from "@/components/layout/ModulesContext";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ExternalLink, Phone, Plus, X } from "lucide-react";
@@ -24,12 +25,14 @@ export default function CustomerPanel({
   onBack: () => void;
   onChanged: () => void;
 }) {
+  const callsOn = useModuleOn("calls");
   const [conv, setConv] = useState<ConversationDetail | null>(null);
   const [assignees, setAssignees] = useState<Assignee[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [contact, setContact] = useState({ contactName: "", contactPhone: "", contactAddress: "" });
   const [callState, setCallState] = useState<"NOT_SET_UP" | "OFF" | "SAVED">("NOT_SET_UP");
   useEffect(() => {
+    if (!callsOn) return;
     let cancelled = false;
     void fetch("/api/support/call-settings/status", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -39,7 +42,7 @@ export default function CustomerPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [callsOn]);
   const callHint = t(callState === "SAVED" ? "callSaved" : callState === "OFF" ? "callOff" : "callLater");
   const [note, setNote] = useState("");
   const [newTag, setNewTag] = useState("");
@@ -134,11 +137,11 @@ export default function CustomerPanel({
               <ExternalLink size={13} /> {t("profile")}
             </a>
           )}
-          <button type="button" disabled title={callHint} aria-describedby="call-hint" className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold opacity-50">
+          {callsOn && <button type="button" disabled title={callHint} aria-describedby="call-hint" className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold opacity-50">
             <Phone size={13} /> {t("call")}
-          </button>
+          </button>}
         </div>
-        <p id="call-hint" className="mt-1.5 max-w-[16rem] text-center text-[11px] text-slate-400">{callHint}</p>
+        {callsOn && <p id="call-hint" className="mt-1.5 max-w-[16rem] text-center text-[11px] text-slate-400">{callHint}</p>}
       </div>
 
       <section className="space-y-2">

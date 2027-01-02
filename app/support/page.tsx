@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import { Bot, CircleCheck, Circle, Inbox, MailWarning, MessageCircle, Settings2 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -9,6 +10,7 @@ import Tour from "@/components/support/Tour";
 import SupportInsights from "@/components/support/SupportInsights";
 import { supportAnalytics } from "@/lib/support/analytics";
 import { prisma } from "@/lib/prisma";
+import { activeModules } from "@/lib/modules/server";
 import { getSupportAccess, visibleConversationWhere } from "@/lib/support/permissions";
 import { supportAccountOptions } from "@/lib/support/accounts";
 
@@ -19,9 +21,12 @@ function hoursAgo(h: number) {
 }
 
 export default async function SupportDashboard() {
+  const off = await moduleOffPage("inbox");
+  if (off) return off;
   const access = await getSupportAccess();
   if (!access) return <NoAccess title="Support" permission="support.inbox.view" />;
   const org = access.organizationId;
+  const active = await activeModules(org);
   const visible = visibleConversationWhere(access);
   const since = hoursAgo(24);
   const [accounts, open, unreplied, unread, inbound24h, outbound24h, perChannel] = await Promise.all([
@@ -52,11 +57,11 @@ export default async function SupportDashboard() {
     { label: "Connect a channel", done: accounts.length > 0, href: "/connected-accounts" },
     { label: "Enable the live inbox on your Pages", done: pages.length > 0 && subscribed >= pages.length, href: "/support/settings" },
     { label: "Import recent conversations", done: perChannel.length > 0, href: "/support/settings" },
-    { label: "Add services/products to the catalog", done: catalogCount > 0, href: "/support/catalog" },
-    { label: "Fill in the business profile", done: profileCount > 0, href: "/support/settings?tab=business" },
-    { label: "Test the AI in AI Setup", done: arenaTested > 0, href: "/support/ai-setup" },
-    { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/ai-setup" },
-  ];
+    { label: "Add services/products to the catalog", done: catalogCount > 0, href: "/support/catalog", module: "orders" as const },
+    { label: "Fill in the business profile", done: profileCount > 0, href: "/support/settings?tab=business", module: "orders" as const },
+    { label: "Test the AI in AI Setup", done: arenaTested > 0, href: "/support/ai-setup", module: "ai_care" as const },
+    { label: "Turn on AI auto-replies", done: aiOnCount > 0, href: "/support/ai-setup", module: "ai_care" as const },
+  ].filter((s) => !s.module || active.includes(s.module));
   // Phase 5: dashboard analytics (team performance for people who manage Support).
   const insights = await supportAnalytics(org, { includeTeam: access.canConfigure });
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
@@ -67,7 +72,7 @@ export default async function SupportDashboard() {
         description="Customer conversations from Facebook, Instagram and WhatsApp in one place."
         action={
           <div className="flex gap-2">
-            {access.canConfigure && <Link href="/support/ai-setup" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><Bot size={16} /> AI Setup</Link>}
+            {access.canConfigure && active.includes("ai_care") && <Link href="/support/ai-setup" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><Bot size={16} /> AI Setup</Link>}
             {access.canConfigure && <Link href="/support/settings" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><Settings2 size={16} /> Settings</Link>}
             <Link href="/support/inbox" data-tour="open-inbox" className="flex items-center gap-2 rounded-lg bg-[var(--accent-600)] px-4 py-2 text-sm font-semibold text-white"><Inbox size={16} /> Open inbox</Link>
           </div>
@@ -118,7 +123,7 @@ export default async function SupportDashboard() {
             ))}
           </div>
         </section>
-        <AiStatusCard canConfigure={access.canConfigure} />
+        {active.includes("ai_care") && <AiStatusCard canConfigure={access.canConfigure} />}
       </div>
       <SupportInsights data={insights} showTeam={access.canConfigure} />
     </AppShell>

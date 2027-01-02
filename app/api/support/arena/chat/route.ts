@@ -20,7 +20,7 @@ const MAX_IMAGE_B64 = Math.ceil((4 * 1024 * 1024 * 4) / 3);
  * POST { accountId, messages: [{ from: "customer" | "ai", text }], image?: { mime, data } }
  */
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");

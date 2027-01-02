@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
 import { auth } from "@/auth";
@@ -9,6 +10,8 @@ import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
 
 export default async function WhatsappInbox({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
+  const off = await moduleOffPage("whatsapp");
+  if (off) return off;
   const { account } = await searchParams;
   const session = await auth();
   const org = session?.user?.organizationId;

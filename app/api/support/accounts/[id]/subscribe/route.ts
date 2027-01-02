@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // GET: which messaging webhook fields this Page is subscribed to.
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/support/accounts/[id]/subscribe">) {
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
-  if (!access) return forbidden();
+  if (!access || access.hiddenChannels.includes("FACEBOOK")) return forbidden();
   const { id } = await ctx.params;
   const account = await prisma.socialAccount.findFirst({ where: { id, organizationId: access.organizationId, platform: "FACEBOOK", status: "CONNECTED" } });
   if (!account?.accessTokenCiphertext) return fail("Facebook Page not connected", 404);
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/support/acc
 // POST: subscribe the Page to messaging webhooks (enables the live Messenger/Instagram inbox).
 export async function POST(_req: NextRequest, ctx: RouteContext<"/api/support/accounts/[id]/subscribe">) {
   const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
-  if (!access) return forbidden();
+  if (!access || access.hiddenChannels.includes("FACEBOOK")) return forbidden();
   const { id } = await ctx.params;
   try {
     const result = await enableLiveInbox(access.organizationId, id);

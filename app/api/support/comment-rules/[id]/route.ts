@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // PUT: full rule. Switching a rule on (again) sets enabledAt = now, so older comments are never answered.
 export async function PUT(req: NextRequest, ctx: RouteContext<"/api/support/comment-rules/[id]">) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const { id } = await ctx.params;
   const rule = await prisma.commentRule.findFirst({ where: { id, organizationId: access.organizationId } });
@@ -23,7 +23,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/support/comm
 }
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/support/comment-rules/[id]">) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const { id } = await ctx.params;
   const removed = await prisma.commentRule.deleteMany({ where: { id, organizationId: access.organizationId } });

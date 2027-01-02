@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // GET ?accountId= → tappable sample questions built from the catalog (no AI call), provider readiness, checklist.
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const accountId = req.nextUrl.searchParams.get("accountId") ?? "";
   const account = await prisma.socialAccount.findFirst({ where: { id: accountId, organizationId: access.organizationId, platform: { in: ["FACEBOOK", "WHATSAPP"] } }, select: { id: true } });

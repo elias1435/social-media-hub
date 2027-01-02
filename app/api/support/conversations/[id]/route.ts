@@ -1,3 +1,4 @@
+import { hasModule } from "@/lib/modules/server";
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -74,6 +75,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/support/co
   }
   if ("aiEnabled" in body) {
     if (typeof body.aiEnabled !== "boolean") return fail("Invalid AI switch");
+    if (body.aiEnabled && !(await hasModule(access.organizationId, "ai_care"))) return fail("AI Customer Care is switched off for your company.", 403);
     data.aiEnabled = body.aiEnabled;
     // Re-enabling from the inbox clears any pause (human takeover, reply limit…).
     if (body.aiEnabled) Object.assign(data, { aiPausedReason: null, aiPausedAt: null, aiResumeAt: null, aiAllowedExistingAt: new Date() });

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 // GET ?q=&account=all|org|<id>
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100);
   const account = req.nextUrl.searchParams.get("account") ?? "all";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");

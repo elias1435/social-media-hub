@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 // GET ?scope=&status=PENDING|APPROVED|REJECTED → suggestions + the approved reply-style examples in use
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const s = await resolveScope(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!s) return fail("Unknown page or number", 404);
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
 // DELETE ?scope=&styleIndex=N → stop using one reply-style example
 export async function DELETE(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const s = await resolveScope(access.organizationId, req.nextUrl.searchParams.get("scope"));
   const index = Number(req.nextUrl.searchParams.get("styleIndex"));

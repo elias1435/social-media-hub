@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/ui/PageHeader";
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 type NumberMeta = { isOnBizApp?: boolean; syncErrors?: string[]; qualityRating?: string | null };
 
 export default async function Whatsapp() {
+  const off = await moduleOffPage("whatsapp");
+  if (off) return off;
   const session = await auth();
   const org = session?.user?.organizationId;
   const userId = session?.user?.id;

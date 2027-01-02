@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import {preferredPage} from "@/lib/workspace-page";
 import MessengerInbox from "@/components/facebook/MessengerInbox";
 import MessengerPagePicker from "@/components/facebook/MessengerPagePicker";
@@ -15,6 +16,8 @@ export const dynamic="force-dynamic";
 type Participant={name?:string;id?:string};
 type Conversation={id:string;updated_time?:string;participants?:{data?:Participant[]};messages?:{data?:Array<{id?:string;message?:string;created_time?:string;from?:Participant}>}};
 export default async function Messages({searchParams}:{searchParams:Promise<{page?:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const {page}=await searchParams;
  const session=await auth();
  const org=session?.user?.organizationId;

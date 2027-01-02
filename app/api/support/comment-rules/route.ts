@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const [rules, log] = await Promise.all([
     prisma.commentRule.findMany({ where: { organizationId: access.organizationId }, orderBy: { createdAt: "asc" } }),
@@ -20,7 +20,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "marketing");
   if (!access) return forbidden();
   const parsed = await parseCommentRule(await req.json().catch(() => null), access.organizationId);
   if ("error" in parsed) return fail(parsed.error);

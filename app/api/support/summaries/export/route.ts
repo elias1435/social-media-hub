@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // GET: CSV of chat summaries (same filters as the list, max 5000 rows).
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess();
+  const access = await getSupportAccess(undefined, "ai_care");
   if (!access) return forbidden();
   const timezone = (await prisma.organizationSetting.findUnique({ where: { organizationId: access.organizationId }, select: { timezone: true } }))?.timezone || "Asia/Dhaka";
   const rows = await prisma.chatSummary.findMany({

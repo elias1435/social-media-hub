@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import {preferredPage} from "@/lib/workspace-page";
 import PageNavigation from "@/components/facebook/PageNavigation";
 import PostCard from "@/components/facebook/PostCard";
@@ -10,6 +11,8 @@ import { decryptToken,graphGet } from "@/lib/meta-connection";
 export const dynamic="force-dynamic";
 type Post={id:string;message?:string;created_time?:string;permalink_url?:string;full_picture?:string;status_type?:string};
 export default async function Posts({searchParams}:{searchParams:Promise<{page?:string}>}){
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const session=await auth();const params=await searchParams;
  const pages=session?.user?.organizationId?await prisma.socialAccount.findMany({where:{organizationId:session.user.organizationId,platform:"FACEBOOK",status:"CONNECTED"},select:{id:true,name:true,externalAccountId:true,accessTokenCiphertext:true}}):[];
  const preferred=await preferredPage(session?.user?.id,session?.user?.organizationId);

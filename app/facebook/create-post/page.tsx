@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import {preferredPage} from "@/lib/workspace-page";
 import PageNavigation from "@/components/facebook/PageNavigation";
 import AppShell from "@/components/layout/AppShell";
@@ -8,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { hasOrgPermission } from "@/lib/permissions";
 export const dynamic="force-dynamic";
 export default async function CreatePost({searchParams}:{searchParams:Promise<{page?:string;date?:string}>}) {
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
  const session=await auth();const {page:requested,date}=await searchParams; const page=requested||await preferredPage(session?.user?.id,session?.user?.organizationId);
  const canCreate=session?.user?.organizationId&&session.user.id?await hasOrgPermission(session.user.id,session.user.organizationId,"facebook.posts.create"):false;
  if(!canCreate)return <AppShell><PageHeader title="Create Facebook Post" description="Access restricted"/><p className="rounded-xl border border-amber-200 bg-white p-6 text-sm text-amber-900">Your role cannot create Facebook posts. Contact your workspace administrator.</p></AppShell>;

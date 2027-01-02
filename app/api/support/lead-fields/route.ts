@@ -11,7 +11,7 @@ const TYPES = ["text", "number", "phone"];
 
 // GET: the fields the AI collects before an order (defaults until saved).
 export async function GET() {
-  const access = (await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure)) ?? (await getSupportAccess(SUPPORT_PERMISSIONS.leadsManage));
+  const access = (await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders")) ?? (await getSupportAccess(SUPPORT_PERMISSIONS.leadsManage, "orders"));
   if (!access) return forbidden();
   const count = await prisma.leadField.count({ where: { organizationId: access.organizationId } });
   return NextResponse.json({ fields: await loadLeadFields(access.organizationId), isDefault: count === 0, defaults: DEFAULT_LEAD_FIELDS });
@@ -19,7 +19,7 @@ export async function GET() {
 
 // PUT { fields: [{ key, question, type, required }] } replaces the list (order = array order).
 export async function PUT(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "orders");
   if (!access) return forbidden();
   const body = await req.json().catch(() => null);
   const raw = Array.isArray(body?.fields) ? body.fields : null;

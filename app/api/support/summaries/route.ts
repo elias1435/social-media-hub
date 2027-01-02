@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 // GET ?conversationId=… (latest summary of one chat) or the list: ?range&from&to&q&page (latest summary per chat)
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess();
+  const access = await getSupportAccess(undefined, "ai_care");
   if (!access) return forbidden();
   const p = req.nextUrl.searchParams;
   const conversationId = p.get("conversationId");
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 
 // POST { conversationId }: write a fresh summary now.
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess();
+  const access = await getSupportAccess(undefined, "ai_care");
   if (!access?.canReply) return forbidden();
   const body = await req.json().catch(() => null);
   const conv = typeof body?.conversationId === "string" ? await findVisibleConversation(access, body.conversationId) : null;

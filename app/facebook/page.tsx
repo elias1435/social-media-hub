@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,8 @@ import FacebookConnections from "@/components/facebook/FacebookConnections";
 
 export const dynamic = "force-dynamic";
 export default async function FacebookPages({ searchParams }: { searchParams: Promise<{ meta?: string }> }) {
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
   const session = await auth();
   const params = await searchParams;
   const pages = session?.user?.organizationId ? await prisma.socialAccount.findMany({

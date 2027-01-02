@@ -12,10 +12,13 @@ import FollowUpsTab from "@/components/support/settings/FollowUpsTab";
 import CommentRulesTab from "@/components/support/settings/CommentRulesTab";
 import CallsTab from "@/components/support/settings/CallsTab";
 import SoundSettings from "@/components/support/SoundSettings";
+import { useOffModules } from "@/components/layout/ModulesContext";
+import type { ModuleKey } from "@/lib/modules/registry";
 import { translator } from "@/lib/support/strings";
 
 type Account = { value: string; accountId: string; channel: "FACEBOOK" | "INSTAGRAM" | "WHATSAPP"; name: string; detail: string };
 type Tab = "channels" | "ai" | "business" | "leads" | "orders" | "followups" | "comments" | "calls" | "notifications" | "team" | "tags" | "replies";
+const TAB_MODULE: Partial<Record<Tab, ModuleKey>> = { ai: "ai_care", business: "orders", leads: "orders", followups: "marketing", comments: "marketing", calls: "calls" };
 const tEn = translator("en");
 
 function PageStatus({ accountId }: { accountId: string }) {
@@ -65,7 +68,10 @@ export default function SupportSettingsClient({
   replies: Array<{ id: string; title: string; body: string }>;
   initialTab?: string;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab === "ai" || initialTab === "business" || initialTab === "leads" || initialTab === "orders" || initialTab === "followups" || initialTab === "comments" || initialTab === "calls" || initialTab === "notifications" ? initialTab : "channels");
+  const offModules = useOffModules();
+  const isOn = (key: Tab) => !TAB_MODULE[key] || !offModules.includes(TAB_MODULE[key]);
+  const [chosenTab, setTab] = useState<Tab>(initialTab === "ai" || initialTab === "business" || initialTab === "leads" || initialTab === "orders" || initialTab === "followups" || initialTab === "comments" || initialTab === "calls" || initialTab === "notifications" ? initialTab : "channels");
+  const tab = isOn(chosenTab) ? chosenTab : "channels";
   const scopeAccounts = accounts.filter((a) => a.channel !== "INSTAGRAM").map((a) => ({ id: a.accountId, name: a.name, channel: a.channel }));
   const [visibility, setVisibility] = useState(initialVisibility);
   const [tags, setTags] = useState(initialTags);
@@ -132,7 +138,7 @@ export default function SupportSettingsClient({
     if (res.ok) setReplies((r) => r.filter((x) => x.id !== id));
   }
 
-  const tabs: Array<[Tab, string]> = [["channels", "Channels"], ["ai", "AI behaviour"], ["business", "Business profile"], ["leads", "Lead fields"], ["orders", "Orders & alerts"], ["followups", "Follow-ups"], ["comments", "Comment replies"], ["calls", "Voice & calls"], ["notifications", "Notifications"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]];
+  const tabs = ([["channels", "Channels"], ["ai", "AI behaviour"], ["business", "Business profile"], ["leads", "Lead fields"], ["orders", "Orders & alerts"], ["followups", "Follow-ups"], ["comments", "Comment replies"], ["calls", "Voice & calls"], ["notifications", "Notifications"], ["team", "Team & visibility"], ["tags", "Tags"], ["replies", "Saved replies"]] as Array<[Tab, string]>).filter(([key]) => isOn(key));
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-2">

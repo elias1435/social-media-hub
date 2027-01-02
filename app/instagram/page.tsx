@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import InstagramComposer from "@/components/instagram/InstagramComposer";
 import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
@@ -10,6 +11,8 @@ export const dynamic="force-dynamic";
 type IG={id:string;username?:string;name?:string;followers_count?:number;media_count?:number;profile_picture_url?:string};
 type Page={id:string;name:string;externalAccountId:string;accessTokenCiphertext:string|null};
 export default async function InstagramAccounts(){
+  const off = await moduleOffPage("instagram");
+  if (off) return off;
  const session=await auth();const organizationId=session?.user?.organizationId;
  const pages:Page[]=organizationId?await prisma.socialAccount.findMany({where:{organizationId,platform:"FACEBOOK",status:"CONNECTED"},select:{id:true,name:true,externalAccountId:true,accessTokenCiphertext:true}}):[];
  const accounts:Array<{page:Page;instagram:IG}>=[];const errors:string[]=[];

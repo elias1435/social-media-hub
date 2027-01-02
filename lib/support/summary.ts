@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { activeModules, hasModule, offChannels } from "@/lib/modules/server";
 import { generateWith, resolveCandidates } from "@/lib/ai/router";
 import { notifySupportTeam } from "@/lib/support/notify";
 
@@ -42,6 +43,7 @@ const WHO: Record<string, string> = { CUSTOMER: "Customer", AI: "AI", STAFF: "St
 export async function summarizeConversation(conversationId: string): Promise<"done" | "nothing_new" | "disabled" | "no_provider"> {
   const conv = await prisma.supportConversation.findUnique({ where: { id: conversationId }, select: { id: true, organizationId: true, socialAccountId: true, contactName: true, contactPhone: true } });
   if (!conv) return "nothing_new";
+  if (!(await hasModule(conv.organizationId, "ai_care"))) return "disabled";
   const setting = await prisma.organizationSetting.findUnique({ where: { organizationId: conv.organizationId }, select: { chatSummariesEnabled: true, timezone: true } });
   if (setting && !setting.chatSummariesEnabled) return "disabled";
   const timezone = setting?.timezone || "Asia/Dhaka";
@@ -111,12 +113,15 @@ export async function sweepWaitingCustomers() {
   const settings = await prisma.organizationSetting.findMany({ where: { waitingAlertMinutes: { gt: 0 } }, select: { organizationId: true, waitingAlertMinutes: true } });
   let alerted = 0;
   for (const s of settings) {
+    const active = await activeModules(s.organizationId);
+    if (!active.includes("inbox")) continue;
     const minutes = Math.min(1440, s.waitingAlertMinutes ?? 0);
     const cutoff = new Date(Date.now() - minutes * 60_000);
     const candidates = await prisma.supportConversation.findMany({
       where: {
         organizationId: s.organizationId,
         status: "OPEN",
+        channel: { notIn: offChannels(active) },
         lastMessageDirection: "IN",
         lastInboundAt: { lt: cutoff, gt: new Date(Date.now() - 24 * 3_600_000) },
       },

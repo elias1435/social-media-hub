@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 // GET: whether calling is set up, for the inbox Call button. No secrets.
 export async function GET() {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.inboxView);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.inboxView, "calls");
   if (!access) return forbidden();
-  const [status, caller] = await Promise.all([callStatus(access.organizationId), getSupportAccess(SUPPORT_PERMISSIONS.callsUse)]);
+  const [status, caller] = await Promise.all([callStatus(access.organizationId), getSupportAccess(SUPPORT_PERMISSIONS.callsUse, "calls")]);
   return NextResponse.json({ ...status, canCall: Boolean(caller) });
 }

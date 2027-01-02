@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { hasModule } from "@/lib/modules/server";
 import { randomBytes } from "node:crypto";
 
 export async function GET() {
   const session = await auth();
   const origin = process.env.AUTH_URL || "https://social.ashikinternational.com";
   if (!session?.user?.organizationId) return NextResponse.redirect(new URL("/login", origin));
+  // The Facebook page explains that the module is off.
+  if (!(await hasModule(session.user.organizationId, "facebook"))) return NextResponse.redirect(new URL("/facebook", origin));
 
   const appId = process.env.META_APP_ID;
   const redirectUri = process.env.META_REDIRECT_URI;

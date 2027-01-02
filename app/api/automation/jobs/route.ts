@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {auth} from "@/auth";
 import {prisma} from "@/lib/prisma";
 import {hasOrgPermission} from "@/lib/permissions";
+import {hasModule} from "@/lib/modules/server";
 import {decryptToken,graphGet} from "@/lib/meta-connection";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 export async function GET(){
@@ -14,6 +15,7 @@ export async function GET(){
 export async function POST(request:NextRequest){
  const session=await auth(),org=session?.user?.organizationId,user=session?.user?.id;
  if(!org||!user||!await hasOrgPermission(user,org,"facebook.posts.publish"))return fail("Forbidden",403);
+ if(!await hasModule(org,"instagram"))return fail("Instagram is switched off for your company.",403);
  const setting=await prisma.organizationSetting.findUnique({where:{organizationId:org}});
  if(setting?.enableAutomation!==true)return fail("Enable Automation in Settings first.",403);
  const body=await request.json().catch(()=>null);

@@ -19,7 +19,7 @@ async function scopeOf(organizationId: string, raw: string | null | undefined) {
 
 // GET ?scope=org|<accountId> → trainer chat history + "what the AI knows" checklist
 export async function GET(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const scope = await scopeOf(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!scope) return fail("Unknown page or number", 404);
@@ -45,7 +45,7 @@ function parseFile(f: unknown): TrainerFile | null | false {
 
 // POST { scope, text, file?: { name, mime, data } | { name, text } }
 export async function POST(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Invalid request");
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
 
 // DELETE ?scope= → "Start over": clears the trainer chat only (saved business facts stay).
 export async function DELETE(req: NextRequest) {
-  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure);
+  const access = await getSupportAccess(SUPPORT_PERMISSIONS.aiConfigure, "ai_care");
   if (!access) return forbidden();
   const scope = await scopeOf(access.organizationId, req.nextUrl.searchParams.get("scope"));
   if (!scope) return fail("Unknown page or number", 404);

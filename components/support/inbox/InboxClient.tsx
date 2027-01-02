@@ -13,6 +13,7 @@ import CustomerPanel from "./CustomerPanel";
 import { CommentDetail, CommentList, CommentPostPanel, type InboxComment } from "./Comments";
 import { InboxOrderList, InboxTicketList } from "./OrdersTickets";
 import { SoundToggleButton } from "@/components/support/SoundSettings";
+import { useOffModules } from "@/components/layout/ModulesContext";
 import type { Channel, Conversation, InboxAccount } from "./types";
 import { setPreferenceCookie } from "@/lib/client-cookie";
 
@@ -45,7 +46,11 @@ export default function InboxClient({
     return (forTab ?? accounts.find((a) => a.accountId === initialAccountId))?.value ?? "all";
   });
   const [accountOpen, setAccountOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>(initialTab ?? "messages");
+  const offModules = useOffModules();
+  const [tab, setTab] = useState<Tab>(() => {
+    const needs = initialTab === "comments" ? "facebook" : initialTab === "orders" || initialTab === "tickets" ? "orders" : null;
+    return !initialTab || (needs && offModules.includes(needs)) ? "messages" : initialTab;
+  });
   const [channel, setChannel] = useState<Channel | "ALL">("ALL");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -201,7 +206,7 @@ export default function InboxClient({
             </div>
           )}
         </div>
-        <AiModeBadge accountId={selectedAccount?.accountId ?? null} t={t} />
+        {!offModules.includes("ai_care") && <AiModeBadge accountId={selectedAccount?.accountId ?? null} t={t} />}
         <div className="ml-auto">
           <SoundToggleButton t={t} />
         </div>

@@ -1,3 +1,4 @@
+import { moduleOffPage } from "@/lib/modules/page";
 import PageNavigation from "@/components/facebook/PageNavigation";
 import PageSyncButton from "@/components/facebook/PageSyncButton";
 import PostCard from "@/components/facebook/PostCard";
@@ -20,6 +21,8 @@ type Info = {
 type Post = { id: string; message?: string; created_time?: string; permalink_url?: string; full_picture?: string; status_type?: string };
 type Feed = { data?: Post[] };
 export default async function FacebookPageDetails({ params }: { params: Promise<{ id: string }> }) {
+  const off = await moduleOffPage("facebook");
+  if (off) return off;
   const session = await auth();
   if (!session?.user?.organizationId) redirect("/login");
   const { id } = await params;

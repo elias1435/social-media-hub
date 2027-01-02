@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useOffModules } from "@/components/layout/ModulesContext";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen, Settings, X, type LucideIcon } from "lucide-react";
 import SupportUnreadBadge from "@/components/support/SupportUnreadBadge";
@@ -18,11 +19,12 @@ type Props = {
 
 export default function Sidebar({ permissions, systemAdmin, collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: Props) {
   const pathname = usePathname();
+  const offModules = useOffModules();
   const current = activeHref(pathname);
   const groups = navGroups
-    .map((group) => ({ ...group, items: group.items.filter((item) => canSee(item, permissions, systemAdmin)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => canSee(item, permissions, systemAdmin, offModules)) }))
     .filter((group) => group.items.length > 0);
-  const firstSettings = settingsItems.find((item) => canSee(item, permissions, systemAdmin));
+  const firstSettings = settingsItems.find((item) => canSee(item, permissions, systemAdmin, offModules));
   // Collapsed (icons only) applies from the lg breakpoint; the mobile drawer is always expanded.
   const hide = collapsed ? "lg:hidden" : "";
   const rowClass = `flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${collapsed ? "lg:justify-center lg:px-0 lg:py-2.5" : ""}`;
