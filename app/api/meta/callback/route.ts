@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { encryptToken, getPages } from "@/lib/meta-connection";
+import { ownedByOtherCompany } from "@/lib/account-owner";
 import { enableLiveInbox } from "@/lib/support/import";
 
 function same(a: string, b: string) {
@@ -40,9 +41,10 @@ export async function GET(request: NextRequest) {
     // determined by the permissions/assets authorized in the Meta business configuration.
     const pages = await getPages(data.access_token);
     if (!pages.length) return finish("no_pages");
-    let count = 0;
+    let count = 0, taken = 0;
     for (const page of pages) {
       if (!page.id || !page.name) continue;
+      if (await ownedByOtherCompany(session.user.organizationId, "FACEBOOK", page.id)) { taken++; continue; }
       // Keep system-user tokens from Business Login for existing read access, but
       // record when Meta did not return a dedicated Page access token.
       const pageTokenReturned = Boolean(page.access_token);
@@ -56,8 +58,8 @@ export async function GET(request: NextRequest) {
       if (pageTokenReturned) await enableLiveInbox(session.user.organizationId, saved.id).catch((e) => console.error("Support inbox subscription failed", e instanceof Error ? e.message : "error"));
       count++;
     }
-    await prisma.activityLog.create({ data: { organizationId: session.user.organizationId, actorUserId: session.user.id, action: "META_PAGES_CONNECTED", entityType: "SocialAccount", details: { count } } });
-    return finish("success");
+    await prisma.activityLog.create({ data: { organizationId: session.user.organizationId, actorUserId: session.user.id, action: "META_PAGES_CONNECTED", entityType: "SocialAccount", details: { count, taken } } });
+    return finish(!taken ? "success" : count ? "some_taken" : "all_taken");
   } catch (error) {
     console.error("Meta connection failed", error instanceof Error ? error.message : "Unknown error");
     return finish("error");

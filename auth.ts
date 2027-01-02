@@ -81,7 +81,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
           const membership = user.memberships[0];
 
-          if (!membership) {
+          if (!membership || membership.organization.status !== "ACTIVE") {
             return null;
           }
 

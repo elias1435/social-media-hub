@@ -4,10 +4,11 @@ import type { SupportChannel } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MODULE_KEYS, resolveModules, type ModuleKey } from "@/lib/modules/registry";
 
-/** The modules that are on for a company. Read once per page render. */
+/** The modules that are on for a company. A suspended company has none, so nothing is sent or published for it. Read once per page render. */
 export const activeModules = cache(async (organizationId: string): Promise<ModuleKey[]> => {
-  const rows = await prisma.organizationModule.findMany({ where: { organizationId }, select: { moduleKey: true, enabled: true } });
-  return resolveModules(Object.fromEntries(rows.map((r) => [r.moduleKey, r.enabled])));
+  const company = await prisma.organization.findUnique({ where: { id: organizationId }, select: { status: true, modules: { select: { moduleKey: true, enabled: true } } } });
+  if (company?.status !== "ACTIVE") return [];
+  return resolveModules(Object.fromEntries(company.modules.map((r) => [r.moduleKey, r.enabled])));
 });
 
 export async function hasModule(organizationId: string, key: ModuleKey): Promise<boolean> {

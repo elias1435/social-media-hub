@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!role) {
+    if (!role || role.organizationId !== organizationId) {
       return NextResponse.json(
         { message: "Invalid role." },
         { status: 400 }

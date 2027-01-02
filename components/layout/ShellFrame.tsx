@@ -8,7 +8,7 @@ import { SIDEBAR_COOKIE } from "@/lib/appearance-presets";
 import { setPreferenceCookie } from "@/lib/client-cookie";
 
 // Client wrapper so the sidebar can collapse to icons only (spec §11) and the content padding follows it.
-export default function ShellFrame({ permissions, systemAdmin, initialCollapsed, offModules, children }: { permissions: string[]; systemAdmin: boolean; initialCollapsed: boolean; offModules: ModuleKey[]; children: ReactNode }) {
+export default function ShellFrame({ companyName, permissions, systemAdmin, initialCollapsed, offModules, children }: { companyName: string; permissions: string[]; systemAdmin: boolean; initialCollapsed: boolean; offModules: ModuleKey[]; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const openMobile = useCallback(() => setMobileOpen(true), []);
@@ -20,7 +20,7 @@ export default function ShellFrame({ permissions, systemAdmin, initialCollapsed,
   return (
     <OffModulesContext.Provider value={offModules}>
     <MobileNavContext.Provider value={openMobile}>
-      <Sidebar permissions={permissions} systemAdmin={systemAdmin} collapsed={collapsed} onToggleCollapsed={toggle} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+      <Sidebar companyName={companyName} permissions={permissions} systemAdmin={systemAdmin} collapsed={collapsed} onToggleCollapsed={toggle} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div className={`flex min-h-screen flex-col ${collapsed ? "lg:pl-[72px]" : "lg:pl-[240px]"}`}>{children}</div>
     </MobileNavContext.Provider>
     </OffModulesContext.Provider>
