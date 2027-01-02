@@ -16,8 +16,10 @@ const FEATURE_SCOPES=[
  ["Comment management","pages_manage_engagement"],
  ["Customer comments","pages_read_user_content"],
  ["Messenger","pages_messaging"],
+ ["Live inbox (new messages arrive by themselves)","pages_manage_metadata"],
  ["Instagram discovery","instagram_basic"],
- ["Instagram publishing","instagram_content_publish"]
+ ["Instagram publishing","instagram_content_publish"],
+ ["Instagram messages","instagram_manage_messages"]
 ] as const;
 
 export default async function Diagnostics({params}:{params:Promise<{id:string}>}){

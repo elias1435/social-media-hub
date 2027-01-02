@@ -48,7 +48,7 @@ The worker claims due jobs atomically. Jobs with ambiguous external Meta failure
 
 ## Meta permissions and integration limitations
 
-- `pages_messaging` Advanced Access remains submitted/pending according to the project owner; public-customer replies are still subject to Meta approval and the messaging window.
+- Meta approved `pages_messaging`, `pages_manage_posts`, `pages_manage_engagement` and `pages_read_user_content` (submission of 2026-12-29) and the app is Published. The 24-hour messaging window still applies. Reading and changing Page webhook subscriptions (the live inbox) also needs `pages_manage_metadata`, whose approval is not confirmed here. After a permission is approved, reconnect the Pages (Facebook Pages → Add Page) so their saved tokens carry it; Facebook Page → Diagnostics lists what each token has.
 - Standard Page videos use the existing resumable upload endpoint. Reels use the separate Meta Page Reels API and a **publicly hosted HTTPS video URL**, with options to publish or schedule. Meta processing remains asynchronous.
 - Instagram scheduling uses a persisted job and the cron worker, not Meta's native feed scheduler. Only linked professional accounts and public HTTPS photo URLs are supported.
 - Ads changes require explicit typed confirmation, system-admin access, current Marketing API authorization, server enablement, and the account allowlist. The initial live controls support campaign status and campaign daily budget; complete campaign/ad-set/creative creation remains separate.

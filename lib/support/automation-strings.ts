@@ -21,7 +21,6 @@ export const AUTOMATION_TEXT = {
   commentsTitle: "Comment auto-replies",
   commentsHelp:
     "Reply to new Facebook comments that match your keywords: a public reply under the comment, a private message to the person, or both. Only comments written after a rule is switched on are answered, and people who already chatted with your Page before then are left to your team. Checked once a minute.",
-  commentsPermission: "Facebook must allow your app to reply to comments (pages_manage_engagement) and send private replies (pages_messaging). Until Meta approves them, replies only work for people with a role on the Meta app.",
   newRule: "New rule",
   noRules: "No comment rules yet.",
   ruleName: "Rule name",

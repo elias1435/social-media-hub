@@ -45,7 +45,6 @@ export default function CommentRulesTab({ accounts }: { accounts: ScopeAccount[]
     <div className="max-w-3xl space-y-4 text-sm">
       <h3 className="font-semibold text-slate-900">{T.commentsTitle}</h3>
       <p className="text-slate-600">{T.commentsHelp}</p>
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{T.commentsPermission}</p>
       {pages.length === 0 && <p className="text-slate-500">Connect a Facebook Page first.</p>}
       <div className="space-y-2">
         {rules && rules.length === 0 && !edit && <p className="text-slate-500">{T.noRules}</p>}
