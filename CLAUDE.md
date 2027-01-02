@@ -7,7 +7,7 @@ AI customer-support suite (unified inbox, AI auto-reply, test arena, leads/order
 ### How we work
 - Before every session: `git status` and `git pull --ff-only origin main`. Never work on `main`.
 - Read first: this file, `AGENTS.md` (Next.js 16: read the relevant guide in `node_modules/next/dist/docs/` before using any Next API), `docs/DEPLOYMENT.md`, `prisma/schema.prisma`, and the files the spec touches.
-- One phase at a time, each on its own branch `feat/support-phase-N-<name>`, pushed for a PR. Each phase ends with `npm run lint` and `npm run build` passing, then stop and give a manual test checklist (incl. a Page-role test account, since `pages_messaging` is pending, and a WhatsApp coexistence number: echo → AI pauses).
+- One phase at a time, each on its own branch `feat/support-phase-N-<name>`, pushed for a PR. Each phase ends with `npm run lint` and `npm run build` passing, then stop and give a manual test checklist (incl. a test Facebook account messaging the Page, never a real customer, and a WhatsApp coexistence number: echo → AI pauses).
 - Never replace existing files wholesale: targeted edits, and report file + line numbers changed. New files can be written complete.
 - Migrations are additive only (new tables/columns, nullable or defaulted). Never drop or rename. Migrations run at build only when `DEPLOY_ENV=production`; the owner backs up the Hostinger DB before merging.
 - Reuse what exists: `SocialAccount` + `encryptToken`/`decryptToken`, Organization/Membership/roles, `hasOrgPermission`, `ActivityLog`, `Notification`/`notifyWorkspaceUser`, `AutomationJob` + `/api/automation/run`, `sonner`, `lucide-react`, Tailwind 4. New permission keys (`support.inbox.view`, `support.inbox.reply`, `support.ai.configure`, `support.leads.manage`, `support.calls.use`) go in via `INSERT IGNORE` in a migration and in `prisma/seed.ts`.
@@ -24,7 +24,7 @@ AI customer-support suite (unified inbox, AI auto-reply, test arena, leads/order
 
 ### Meta rules
 - Messenger/Instagram/WhatsApp free-form replies only within 24h of the customer's last message; outside it, show "window closed" (WhatsApp: approved templates only). AI never sends outside the window.
-- `pages_messaging` Advanced Access is pending: Messenger replies only reach app-role users until approved; surface that status. WhatsApp is live and is the first channel for AI testing.
+- `pages_messaging`, `pages_manage_posts`, `pages_manage_engagement` and `pages_read_user_content` were approved by Meta (submission of 2026-12-29; app Published). `pages_manage_metadata` (Page webhooks) and `instagram_manage_messages` are unconfirmed. WhatsApp is live and is the first channel for AI testing.
 - Human takeover: WhatsApp `ECHO` (phone app) or a Messenger echo not sent by our app (Business Suite) pauses AI for that conversation (default: stay paused until re-enabled; optional auto-resume after X hours).
 - One webhook URL only: extend `app/api/webhooks/meta/route.ts`, keep signature verification.
 

@@ -196,7 +196,6 @@ export function CommentDetail({ t, comment, canReply, onBack, onChanged }: { t: 
               <Send size={15} /> {t("commentSend")}
             </button>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">{t("commentPermissionNote")}</p>
         </form>
       ) : (
         <p className="border-t border-slate-100 p-3 text-xs text-slate-500">{t("commentsReadOnly")}</p>

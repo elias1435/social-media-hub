@@ -14,7 +14,6 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
   const [{ c, account, tab }, accounts, prefs] = await Promise.all([searchParams, supportAccountOptions(access.organizationId), getUiPreferences()]);
   const t = translator(prefs.locale);
   const banners = [];
-  if (accounts.some((a) => a.channel === "FACEBOOK")) banners.push({ id: "messenger-pending", text: t("messengerPending") });
   if (accounts.some((a) => a.channel === "INSTAGRAM")) banners.push({ id: "instagram-pending", text: t("instagramPending") });
   return (
     <AppShell>

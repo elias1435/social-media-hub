@@ -102,7 +102,7 @@ export function explainImportError(e: unknown): string {
   if (/fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT|aborted|timeout/i.test(msg)) return "Couldn't reach Meta just now. Try again in a minute; messages already imported are skipped.";
   if (/decrypt|Unsupported state|auth tag/i.test(msg)) return "The saved login for this Page or number can't be read any more. Reconnect it under Facebook Pages (or WhatsApp), then import again.";
   if (/session has expired|access token|OAuthException|Error validating/i.test(msg)) return "Meta says the Page's login has expired. Reconnect it under Facebook Pages, then import again.";
-  if (/permission|\(#200\)|\(#10\)|pages_messaging|instagram_manage_messages/i.test(msg)) return "Meta has not given this app permission to read the inbox yet (pages_messaging / instagram_manage_messages pending). Only people with a role on the Meta app can be imported until then. Meta said: " + msg;
+  if (/permission|\(#200\)|\(#10\)|pages_messaging|instagram_manage_messages/i.test(msg)) return "Meta did not allow reading this inbox. Reconnect the Page under Facebook Pages and keep every permission switched on, then import again. Instagram also needs instagram_manage_messages approved by Meta. Meta said: " + msg;
   return msg;
 }
 

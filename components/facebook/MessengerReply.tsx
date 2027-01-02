@@ -28,7 +28,7 @@ export default function MessengerReply({accountId,conversationId,recipientId}:{a
   {failure&&<div role="alert" className="min-w-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
    <p className="font-semibold">Reply was not sent</p>
    <p className="mt-1 break-words">{failure.error||"Meta rejected the message."}</p>
-   {failure.code==="META_APP_REVIEW_REQUIRED"&&<div className="mt-3 space-y-1 text-xs leading-5"><p>Being granted pages_messaging on your token is not the same as Advanced Access approval for public recipients. In Meta Developer Dashboard, check Use Cases → Manage Pages → pages_messaging → Access level/App Review, and confirm the app is Live. Once approved, reauthorize the Page if Meta requires it.</p>
+   {failure.code==="META_APP_REVIEW_REQUIRED"&&<div className="mt-3 space-y-1 text-xs leading-5"><p>Reconnect this Page so it picks up the approved pages_messaging permission, then try again. If Meta still refuses, check in the Meta Developer Dashboard that the app is Published and pages_messaging shows Approved.</p>
     <Link className="inline-block font-semibold underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">Open Meta app settings</Link>
    </div>}
   </div>}

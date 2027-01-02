@@ -92,7 +92,6 @@ const en = {
   downloadImage: "Download",
   previousImage: "Previous photo",
   nextImage: "Next photo",
-  messengerPending: "Messenger replies reach only people with a role on the Meta app until pages_messaging is approved.",
   instagramPending: "Instagram DMs stay limited until Meta approves instagram_manage_messages (in review).",
   dismiss: "Dismiss",
   soundOn: "Sound on",
@@ -122,7 +121,6 @@ const en = {
   onPost: "On post",
   replies: "Replies",
   noPostText: "Post without text",
-  commentPermissionNote: "Replying and hiding need pages_manage_engagement. Until Meta approves it, only Page admins with a role on the Meta app can do this.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -218,7 +216,6 @@ const bn: Record<StringKey, string> = {
   downloadImage: "ডাউনলোড",
   previousImage: "আগের ছবি",
   nextImage: "পরের ছবি",
-  messengerPending: "pages_messaging অনুমোদন না হওয়া পর্যন্ত মেসেঞ্জার রিপ্লাই শুধু Meta অ্যাপের রোলধারীদের কাছে যাবে।",
   instagramPending: "instagram_manage_messages অনুমোদন (রিভিউতে) না হওয়া পর্যন্ত ইনস্টাগ্রাম DM সীমিত থাকবে।",
   dismiss: "বন্ধ করুন",
   soundOn: "সাউন্ড চালু",
@@ -248,7 +245,6 @@ const bn: Record<StringKey, string> = {
   onPost: "পোস্ট",
   replies: "রিপ্লাই",
   noPostText: "লেখা ছাড়া পোস্ট",
-  commentPermissionNote: "রিপ্লাই ও লুকাতে pages_manage_engagement লাগে। Meta অনুমোদন না দেওয়া পর্যন্ত শুধু Meta অ্যাপে রোল থাকা পেজ অ্যাডমিনরা এটা করতে পারবেন।",
 };
 
 const dictionaries: Record<Locale, Record<StringKey, string>> = { en, bn };

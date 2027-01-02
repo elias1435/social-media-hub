@@ -229,7 +229,7 @@ export default function ThreadView({
       const res = await fetch(`/api/support/conversations/${id}/messages`, init);
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(json.code === "META_APP_REVIEW_REQUIRED" ? "Meta blocked this reply: pages_messaging is still pending, so only app-role users can be messaged." : json.error || "Message was not sent");
+        toast.error(json.code === "META_APP_REVIEW_REQUIRED" ? "Meta blocked this reply. Reconnect this Page under Facebook Pages so it picks up the approved messaging permission, then try again." : json.error || "Message was not sent");
         return;
       }
       setText("");

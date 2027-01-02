@@ -21,7 +21,7 @@ export type CapabilityReport = {
   publishingReady: boolean;
   warnings: string[];
 };
-const PERMISSIONS = ["pages_show_list","pages_read_engagement","pages_manage_posts","pages_manage_engagement","pages_read_user_content","pages_messaging","instagram_basic","instagram_content_publish"];
+const PERMISSIONS = ["pages_show_list","pages_read_engagement","pages_manage_posts","pages_manage_engagement","pages_read_user_content","pages_messaging","pages_manage_metadata","instagram_basic","instagram_content_publish","instagram_manage_messages"];
 
 export async function inspectFacebookPageToken(ciphertext:string,pageId:string):Promise<CapabilityReport> {
   const report:CapabilityReport={valid:null,tokenType:"Unknown",pageToken:false,pageMatches:false,scopes:[],granted:{},publishingReady:false,warnings:[]};
